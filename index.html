@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NdVc3/zTYosIOH0VdJ4k+IqcTPk3LuFh6qbIuFIrFY4='; style-src 'sha256-jlPSTyDJ/q8GetihRnpj+zQ65zA0c7psBdX62wTmxuc='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NF8vPh1W8mlacjxFbOI/72gBrwWcfrse0Mn6TI6OGq4='; style-src 'sha256-jlPSTyDJ/q8GetihRnpj+zQ65zA0c7psBdX62wTmxuc='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1177,14 +1177,39 @@ function shopping(x){
 // Street scenery and collision art. Scenery is baked once in strips.
 const foliage=['#233046','#334742','#576242','#938141','#d7994d'];
 function tree(x,y,h,seed){
- let r=prng(seed),sy=y-h;
- box(x-3,sy,7,h,'#332840');box(x-2,sy,2,h,'#8f5d50');
- for(let i=0;i<6;i++)line(x,sy+40,x+(i%2?1:-1)*r()*26,sy+r()*15,'#352844',3);
- for(let i=0;i<21;i++){
-  let a=x+r()*52-26,b=sy+r()*30-10,d=r()*14+6;
-  disc(a,b,d,foliage[0]);disc(a+1,b-4,d*.82,foliage[1]);disc(a+2,b-8,d*.6,foliage[2]);
-  for(let j=0;j<20;j++)box(a+(r()-.5)*d*1.6,b-r()*d-3,2+r()*4,1+r()*3,foliage[Math.floor(r()*3)+2])
+ let r=prng(seed),sy=y-h,lean=seed%9-4;
+ const birch=seed%3===1;
+ // Build leaf clusters on branches, with the sun picking out the upper
+ // edges. Keep negative space between the boughs and under the crown.
+ let branches=birch?[[1,-17,13],[15,0,13],[-12,2,12],[-9,19,10],[13,22,10],[1,8,15]]:
+  [[-24,8,13],[21,11,15],[-9,-5,18],[13,-6,16],[-13,17,15],[3,12,19]];
+ box(x-8,y-3,18,3,'#272139');line(x,y,x+lean,sy-7,'#2c263d',birch?4:7);
+ for(let j=7;j<h;j+=5){
+  let a=x+round(lean*j/h);
+  box(a-2,y-j,2,6,birch?'#bd977e':'#825555');
+  if(birch&&r()>.45)box(a-2,y-j,3,2,'#483444')
  }
+ for(let [dx,dy] of branches){
+  let u=x+lean+dx,v=sy+dy,m=x+round(dx*.65);
+  line(x,sy+43,m,v+13,'#36273c',3);line(m,v+13,u,v-6,'#33273b',2);
+  line(m-1,v+12,u-1,v,'#a0644d')
+ }
+ function tuft(u,v,d,col){
+  for(let [a,w] of [[-3,2],[-2,5],[-1,6],[0,7],[1,6],[2,4]]){
+   let h=Math.ceil(d/3),j=round(r()*4)-2;
+   box(u+j-w*h/2,v+a*h,w*h,h,col)
+  }
+ }
+ for(let [dx,dy,d] of branches){
+  let u=round(x+lean+dx+r()*6-3),v=round(sy+dy+r()*6-3);
+  tuft(u,v,d,foliage[0]);tuft(u+2,v-5,d*.78,foliage[1]);
+  for(let j=0;j<7;j++){
+   let a=u+round(d*(r()*1.7-.85)),b=v-round(d*r())-2;
+   tuft(a,b,3+r()*3,foliage[j%3?2:1]);
+   if(j%3){box(a-3,b-4,5,2,foliage[3]);box(a-1,b-5,3,1,foliage[4])}
+  }
+ }
+ for(let j=0;j<10;j++)box(x-19+r()*40,y-3-r()*4,3,1,'#cf874c')
 }
 function stop(x,name){
  let y=G-68;
@@ -1599,7 +1624,7 @@ function westEnd(near){
   stairCore(394,36,43,96);aerial(569,34,11);
   box(143,156,61,96,'#37364a');box(147,159,53,93,'#816568');box(150,164,13,84,'#4e4b5c');
   box(140,153,67,6,dark);box(140,153,66,2,'#d4ad8c');
-  box(165,162,28,90,'#52434e');plaque(166,169,'23',rail);
+  box(165,162,28,90,'#52434e');plaque(151,168,'PAE 23',rail);
   box(166,185,24,67,'#334252');box(168,186,20,19,'#77788b');box(169,186,1,18,'#c5926a');
   box(164,182,32,3,dark);
  }
@@ -1965,12 +1990,12 @@ function cityStrips(){
    let x=left+v;box(x,G-22,31,22,'#4c4055');box(x,G-23,30,3,'#ab8477');box(x,G-20,30,6,'#6f5c69');
    box(x,G-14,2,13,'#26263f');box(x+6,G-18,9,3,'#55455a')
   }
-  cityBlocks(near);supports(near)
+  cityBlocks(near);supports(near);streetDetails(near)
  }));
  return a
 }
 function supports(near){
- for(let [x,y,w,base] of [[695,157,129,186],[1116,136,108,G],[2378,147,341,191],[2743,127,94,G],[2820,195,90,G],[2980,188,194,G],[3135,135,92,188],[3560,172,109,G],[5790,128,164,G],[5998,198,82,G],[6137,112,130,157],[7081,152,126,G]]){
+ for(let [x,y,w,base] of [[695,157,129,186],[1116,136,108,G],[2378,147,341,191],[2743,127,94,G],[2820,195,90,G],[2980,188,194,G],[3135,135,92,188],[3560,172,109,G],[5790,128,164,G],[5998,198,82,G],[6137,112,130,157]]){
   if(!near(x,w+35))continue;
   for(let u of [x+7,x+w-12]){
    box(u,y,5,base-y,rail);box(u+1,y,1,base-y,'#8e6667');
@@ -2056,6 +2081,276 @@ function townMotion(g,cam,t){
  }
 }
 
+/* landmarks */
+// Street dressing, baked in world coordinates. Keep the brightest edges for
+// objects the player can actually stand on. No gameplay RNG in this file.
+function garland(x,y,end,dy,sag,flags=false){
+ let w=end-x;
+ function at(i){return y+round(dy*i/w+4*sag*i*(w-i)/(w*w))}
+ for(let i=0;i<w;i++)box(x+i,at(i),1,1,'#413149');
+ for(let i=10;i<w-6;i+=flags?15:19){
+  let u=x+i,v=at(i);
+  if(flags){
+   box(u,v,1,7,rail);
+   for(let j=0;j<3;j++)box(u+1,v+2*j,8-j,2,['#3973a8','#272339','#e7c89d'][j])
+  }else{
+   box(u,v,2,4,rail);disc(u,v+5,6,'#ffb14d1a');box(u-1,v+3,4,3,'#ea8552');
+   box(u,v+4,2,2,'#ffeb99')
+  }
+ }
+}
+function planter(x,y,w,seed){
+ let t=prng(seed),leaf=['#344351','#43534b','#727544','#beb45b','#de934a'];
+ box(x,y,w,7,'#552f45');box(x,y,w,2,'#b85c46');
+ for(let j=0;j<w;j+=3){
+  let u=x+j,h=4+round(t()*12);
+  for(let k=h;k>=0;k-=3){
+   let a=u+round(t()*5)-2;
+   box(a,y+k-5,4,4,leaf[1]);box(a-1,y+k-5,4,2,leaf[k<4?3:2]);
+   if(k<6&&t()>.6){box(a,y+k-6,3,3,'#af3641');box(a,y+k-6,2,1,'#ff9461')}
+  }
+ }
+}
+function arcadePosts(x,y,w,h,stone){
+ // Curved timber corbels support the balconies. Open centre for the low lane.
+ for(let d of [0,1]){
+  c.save();c.translate(x+(d?w-3:2),y);c.scale(d?-1:1,1);
+  box(0,0,6,h,'#33243c');box(1,1,2,h-1,stone?'#b98877':'#a16a57');
+  for(let j=0;j<4;j++)box(-1,5+j*6,28-j*6,7,stone?'#674956':'#55394c');
+  for(let j=0;j<4;j++)box(-1,5+j*6,26-j*6,2,stone?'#bd8b75':'#b47453');
+  box(-2,h-7,10,7,rail);box(-2,h-7,10,1,'#bb8571');c.restore()
+ }
+}
+function streetDetails(near){
+ if(near(0,681)){
+  // Enclosed balconies and flags across the courtyard.
+  for(let [x,y,w] of [[325,78,25],[469,112,34],[591,78,23]])planter(x,y,w,x);
+  garland(200,121,281,-13,13,true);
+  box(196,117,6,37,rail);box(196,117,2,36,'#d7ad8b');
+  // A hand painted notice. Tiny timetable pinned below the bus sign.
+  box(57,196,16,22,'#1c344b');box(59,198,12,17,'#dbccc3');
+  for(let k=0;k<4;k++)box(60,200+4*k,10,2,k?'#818291':'#ce4939');
+  box(149,211,12,16,'#e1c192');box(150,212,9,2,'#763443');
+  for(let j=0;j<3;j++)box(150,216+j*3,8,1,'#785859');
+  box(633,113,3,82,rail);box(634,113,1,82,rose7);
+  for(let y of [145,157,179])box(632,y,5,3,rail);
+ }
+ if(near(680,1029)){
+  // Service yard. Numbered doors and a string of work lights.
+  for(let [x,n] of [[716,'04'],[802,'05'],[984,'07']])plaque(x,203,n,'#39354a','#f7be83');
+  for(let x of [735,800,875]){
+   box(x,171,2,18,'#3b2e44');box(x,170,2,2,'#feb872')
+  }
+  garland(736,172,874,0,8);
+  plaque(1034,147,'REHVID','#733738');
+  box(1386,109,75,3,'#b88066');planter(1441,112,19,4);
+  garland(1250,112,1287,-20,11,true);
+  box(1249,111,3,141,rail);box(1248,110,5,2,sun7);
+  box(1652,88,3,28,rail);box(1696,88,3,28,rail);
+  plaque(1641,88,'LADU 17','#473340','#ffca87');
+ }
+ if(near(2245,1030)){
+  // Tram platforms have a single blue canopy. The detached left
+  // section is reachable from the crane without landing in the street.
+  for(let x of [2403,2516])plaque(x,132,'DEPOO','#502e3c','#ffc677');
+  for(let [a,w,y] of [[2882,94,127],[3024,111,135]]){
+   for(let x of [a+7,a+w-10]){
+    box(x,y,5,188-y,rail);box(x+1,y,1,188-y,'#8a6e78');
+    line(x,y+21,x+(x<a+w/2?16:-16),y+5,'#4e495a',3)
+   }
+   box(a,y+7,w,5,'#2e465d');box(a+2,y+9,w-4,2,'#609090')
+  }
+  // The actual switch has a mate on the overhead catenary.
+  box(3206,84,5,44,'#42334c');box(3207,84,1,44,'#ec9250');
+  plaque(3188,89,'DEPOO','#164457','#f4e3bf');
+  box(3096,108,33,12,'#273347');txt('4',3101,110,1,'#e8bb72');
+  for(let i=0;i<4;i++)box(3112+i*4,111,2,6,'#ac7655')
+ }
+ if(near(3650,900)){
+  for(let [i,y] of [98,151,216].entries()){
+   let x=4052;box(x-2,y-2,24,18,'#202338');box(x,y,20,14,['#77614b','#396278','#5d425a'][i]);
+   txt('P'+(3-i),x+4,y+3,1,'#f8d49f')
+  }
+  for(let x of [3795,3940,4173,4341]){
+   box(x,141,42,3,'#1c2132');box(x+2,144,38,2,'#9bebe0');
+   poly([x,146,x+40,146,x+66,191,x-29,191],'#5cd8e412')
+  }
+ }
+ if(near(4500,1570)){
+  // Viru flower stalls flank the occupied passage.
+  planter(4562,171,66,2);planter(4829,178,40,9);
+  plaque(4694,149,'VIRU','#654351');
+  for(let [x,y] of [[5002,133],[5106,112],[5238,128],[5310,148],[5510,136]]){
+   planter(x,y,18,x);
+   box(x+9,y-42,2,33,'#654359');box(x+8,y-42,3,1,'#f4af75')
+  }
+  garland(4992,89,5098,-24,25);
+  garland(5098,65,5212,19,17,true);garland(5212,84,5340,29,25);
+  arcadePosts(5011,124,111,65,false);arcadePosts(5126,124,159,64,false);
+  // Harbourside fish stall, tiled lookout and real posts for its roof.
+  arcadePosts(5686,121,75,111,false);
+  box(5679,134,91,5,rail);
+  for(let i=0;i<9;i++){
+   let x=5680+i*10,col=i%2?'#ba5649':'#ffe0ab';
+   box(x,134,10,7,col);box(x+1,141,8,2,col);box(x,138,10,2,'#7e4c533d')
+  }
+  plaque(5703,144,'KALATURG','#28435a','#ffe2ab');
+  garland(5754,130,5798,-2,13);
+  for(let [x,y] of [[5776,220],[5868,221],[5930,224]]){
+   box(x,y,8,22,'#372940');box(x-1,y,10,2,'#dfa078')
+  }
+ }
+ if(near(6060,1330)){
+  // Warm pools on the limestone. The final shelter is not a floating block.
+  for(let [x,y] of [[6261,164],[6384,168],[6660,164],[7016,202],[7273,202]]){
+   disc(x,y+14,21,'#fdac4520');disc(x,y+14,11,'#ffba5630');
+   box(x-4,y,9,17,rail);box(x-2,y+4,5,10,'#ee8743');box(x-1,y+4,3,7,'#ffef9f');
+   box(x-5,y+2,11,2,rail)
+  }
+  arcadePosts(7081,152,126,99,true);
+  planter(7135,194,44,55);
+  plaque(7105,172,'TOOMPEA','#553448','#ffdfab')
+ }
+}
+
+// The old works has three colour zones: cool fitting-out pit, amber crane
+// floor and the green service shaft. Lettering is part of the building.
+function stencil(x,y,s,z,tone){
+ let w=measure(s,z,1),t=prng(x+4291);
+ txt(s,x,y,z,tone,'left',1);
+ for(let i=0;i<w*.57;i++)box(x+t()*w,y+t()*7*z,1+t()*4,1,'#24314676')
+}
+function girderJoint(x,y){
+ box(x-6,y-4,13,9,ink);box(x-5,y-3,11,7,'#475069');box(x-5,y-3,11,1,'#986865');
+ for(let d of [-3,2])box(x+d,y-1,2,2,'#ac8981')
+}
+function lightShaft(x,y,len,dx,w,sun){
+ let shade=sun?'#ffb25d':'#5adfff';
+ for(let i=0;i<3;i++){
+  let a=x+i*w/4,b=a+w/2;
+  poly([a,y,b,y,b+dx+len*.28,y+len,a+dx-len*.28,y+len],shade+'0b')
+ }
+ box(x-3,y-5,w+6,7,iron10);box(x-1,y-2,w+2,3,sun?'#ffab59':'#60aabb');
+ box(x+1,y-2,w-2,1,sun?'#fff5b4':'#c6f6f8')
+}
+function ventilator(x,y,r){
+ for(let [d,tone] of [[0,'#1a2636'],[3,'#696075'],[5,'#2d3349'],[9,'#171e32']])disc(x,y,r-d,tone);
+ for(let j=0;j<7;j++){
+  c.save();c.translate(x,y);c.rotate(j*TAU/7);
+  poly([3,5,11,-7,r-11,-9,r-11,4,r-20,11,12,8],'#40495b');
+  line(9,-4,r-13,-8,'#785b64',2);c.restore()
+ }
+ disc(x,y,10,'#202841');disc(x,y,6,'#a46b55');disc(x,y,4,'#604252');
+ for(let j=-2;j<=2;j++){
+  let u=j*13,v=Math.sqrt((r-5)**2-u*u);
+  box(x+u,y-v,2,v*2,'#1f2338')
+ }
+}
+function decorateWorks(){
+ // Dry dock. A porthole row, scratched draft marks and stencilled name
+ // carry the shape of the unfinished ship through the lower staircase.
+ for(let i=0;i<10;i++){
+  let x=114+i*31;
+  disc(x,216,6,'#362a3b');disc(x,216,5,'#a16153');disc(x,216,4,'#1b2439');
+  box(x-2,213,3,1,'#d68967')
+ }
+ stencil(321,196,'KOPLI',2,'#b57960');
+ for(let i=0;i<6;i++)box(68,194+i*4,i%2?4:9,1,'#d79262');
+ lightShaft(42,33,178,38,77,false);lightShaft(368,32,162,-61,71,false);
+ lightShaft(197,34,112,-7,84,true);
+ box(172,88,130,39,'#1b2b3cef');frame(173,89,128,37,'#507281',2);
+ stencil(184,95,'DOKK',3,'#9cc4c6');stencil(262,95,'01',3,'#f1ba79');
+ for(let a of [183,290])box(a,35,3,54,iron10);
+ // Fitting-out gallery.
+ ventilator(239,-125,52);lightShaft(351,-226,156,-37,74,true);
+ box(22,-273,169,18,'#643948');stencil(35,-271,'REMONT  /  02',2,'#cb8f67');
+ for(let i of [141,304]){tube11(i,-225,8,152);girderJoint(i+5,-82)}
+ for(let j=0;j<3;j++){
+  let x=321+j*25;
+  box(x,-73,20,28,'#192032');box(x+2,-71,16,24,'#614454');box(x+4,-70,3,20,'#985045');
+  for(let i=0;i<3;i++)box(x+11,-69+i*3,5,1,'#2a2a3c')
+ }
+ // Suspended operator's cab against the high windows. Teal service
+ // access on the left matches the smaller grille and stairs below it.
+ box(182,-536,116,77,'#212238');box(187,-531,106,65,'#955039');
+ for(let j=0;j<4;j++){
+  let x=190+j*25;
+  box(x,-526,23,37,iron10);box(x+2,-524,19,32,'#42728c');
+  box(x+2,-506,19,14,'#33536b');line(x+6,-513,x+15,-522,'#8baaaf',3)
+ }
+ box(196,-496,32,5,iron10);box(210,-510,2,17,iron10);disc(211,-512,3,ink);
+ box(240,-520,47,5,'#ffb25e4b');box(243,-520,43,2,'#ffcd79');
+ stencil(216,-484,'03',2,'#eeaa73');box(166,-538,147,4,iron10);
+ for(let x of [180,293]){box(x,-570,6,37,iron10);girderJoint(x+3,-537)}
+ lightShaft(35,-606,127,17,81,false);lightShaft(348,-610,214,-110,93,true);
+ plaque(47,-442,'HOOLDUS','#235663','#9be4d9');
+ // Loading bay beams and cross-braces terminate in steel shoes.
+ for(let y of [-360,-722]){
+  for(let x of [30,143,313,457])girderJoint(x,y+7);
+  for(let x of [56,372])box(x,y+3,50,2,'#f8ad6b')
+ }
+ for(let x of [7,169,326])lightShaft(x,-791,173,-63,54,true);
+ // The roof is open over the final step. Keep the rear truss recessive.
+ box(-46,-846,450,9,'#523857');box(-46,-844,450,3,'#94585d');
+ // Return shaft. Counterweights, enamel floor labels and light behind
+ // the exposed edge of each solid landing help distinguish the turns.
+ for(let y of [-583,-357,-120,71]){
+  for(let x of [1282,1441]){
+   box(x,y,118,6,'#33435a');girderJoint(x+7,y+3);girderJoint(x+111,y+3)
+  }
+ }
+ for(let [x,y,a] of [[1288,-451,'04'],[1545,-321,'03'],[1288,-184,'02'],[1545,-53,'01']]){
+  box(x-3,y-4,42,30,iron10);frame(x-2,y-3,40,28,'#567381');
+  stencil(x+1,y,a,3,'#73aba8');lightShaft(x,y-8,90,0,36,false)
+ }
+ box(1308,-301,23,64,ink);
+ for(let i=0;i<7;i++){box(1310,-299+i*9,19,7,'#586071');box(1310,-299+i*9,19,2,'#a4715f')}
+ for(let a of [1289,1444]){lightShaft(a,-80,124,23,79,true);lightShaft(a,-499,105,14,76,false)}
+ box(1375,154,150,33,'#1c3441');frame(1377,156,146,29,'#447277',2);
+ stencil(1393,164,'PARKLA  →',2,'#ffe19f');
+ // Hard foreground shadows ground the silhouette of the parked Sportage.
+ box(1838,226,194,6,'#11192e');box(1864,232,140,2,'#202338');
+ for(let x of [1698,1969,2180]){
+  poly([x-9,34,x+10,34,x+88,222,x-79,222],'#ffcd820e');
+  poly([x-4,34,x+5,34,x+43,222,x-35,222],'#ffcd8212')
+ }
+ box(1842,140,97,23,iron10);box(1844,142,93,18,'#733a40');stencil(1854,144,'PARKLA',2,'#f6c296')
+}
+function sailingMarks(){
+ // Steel pennants and the crane number on the exposed span.
+ for(let x of [608,1265]){
+  box(x,-1013,3,69,iron10);box(x,-1013,1,69,'#d18a67');
+  disc(x+1,-1013,3,'#cb624a');box(x,-1014,2,2,'#ffd3a0');
+  for(let j=0;j<3;j++)box(x+3,-1006+6*j,31,6,['#3284b8','#171931','#f9d1ac'][j])
+ }
+ for(let x of [607,851,1082,1267])girderJoint(x,-927);
+ box(655,-949,82,28,iron10);frame(657,-947,78,24,'#ad755f');
+ stencil(663,-943,'KRAANA',2,'#e89c67')
+}
+function turnArrow(x,y,dir,grate=false){
+ // Stencils are inside the slab. Grille chevrons point through the floor.
+ let col=grate?'#86f4ea':'#ffe6a5';
+ box(x-10,y-4,21,10,'#16273a');
+ for(let a of [-4,3])for(let s of [-1,1]){
+  if(grate)line(x+a-3*s,y-1,x+a,y+2,col,2);
+  else line(x+a-dir*2,y+3*s,x+a+dir,y,col,2)
+ }
+}
+function descentPaint(a){
+ let {kind,x,y,w}=a;
+ if(x<1271||x>=1596||kind==='steps'||y>G-110)return;
+ if(kind==='slab'){
+  let dir=x===1271?1:-1;
+  if(x===1544)return;
+  turnArrow(x+(dir===1?w-23:23),y+7,dir)
+ }else if(a.one){
+  // The hatch and the narrow drop ledges are always pass-through.
+  box(x,y,w,2,'#93eee2');
+  for(let j=6;j<w-8;j+=6)box(x+j,y+3,2,5,'#407283');
+  turnArrow(round(x+w/2),y+4,0,true)
+ }
+}
+
 /* props */
 function walkTrim(o){
  if(o.art)return o.art;
@@ -2065,24 +2360,32 @@ function walkTrim(o){
   let u=G-o.low,v=G-o.high;
   line(0,u-20,w-1,v-20,'#251e36',3);line(0,u-21,w-1,v-21,'#c38d77');
   line(0,u+3,w-1,v+3,'#211d36',4);
-  for(let i=0;i<w;i+=6){
-   let y=stairY(o,x+i);
-   if(i%18===0){box(i,y-21,2,23,dusk);box(i+1,y-21,1,18,'#907076')}
-   box(i,y,6,6,'#1d1c30');box(i,y,6,2,'#b67e64');box(i,y,5,1,'#ffda8f')
-  }
+  treads(o,(i,width,y,j)=>{
+   if(j%4===0){box(i,y-21,2,21,dusk);box(i+1,y-21,1,18,'#907076')}
+   box(i,y,width,7,'#17192e');box(i,y,width,3,'#905944');box(i,y,width,1,'#ffe6ad')
+  })
  });
  return o.art=bake(w,h,()=>{
   let t=trim==='teal'?'#3e7d84':trim==='flat'?'#a77161':trim==='tile'?'#b65240':trim==='blue'?'#40779e':trim==='stone'?'#817278':'#935737';
   box(0,0,w,h,ink);box(0,2,w,h-4,t);box(0,0,w,2,'#ffdd9e');
-  if(trim==='tile'){
+  if(o.fragile){
+   box(0,2,w,h-3,ink);
+   for(let j=2;j<w-9;j+=12)line(j,h-4,j+5,3,'#e99832',3);
+   box(0,0,w,2,'#ffb945');
+   for(let i of [1,w-7]){box(i,1,6,h-2,'#693a36');box(i+2,3,2,2,cream)}
+  }else if(trim==='tile'){
    for(let i=0;i<w-3;i+=8){box(i,3,7,2,'#d77951');box(i+1,3,1,3,'#ffb268');box(i+7,2,1,h-4,'#592e3a')}
-  }else if(trim==='steel'||o.fragile){
-   box(0,3,w,h-5,'#352f42');for(let i=0;i<w-7;i+=13)line(i,6,i+5,2,o.fragile?'#ffc547':'#9a735b',3)
+  }else if(trim==='steel'){
+   box(0,3,w,h-5,'#352f42');for(let i=0;i<w-7;i+=13)line(i,6,i+5,2,'#8c7371',3)
   }else if(trim==='stone'){
    brickwork(0,2,w,h-3,true);box(0,h-4,w,3,dusk)
   }else{
    box(0,2,w,1,t);box(0,h-5,w,3,'#1b243d55');
    for(let i=4;i<w-3;i+=16){box(i,3,2,2,cream);box(i+2,3,2,2,dusk)}
+  }
+  if(!o.fragile){
+   for(let j of [0,w-5]){box(j,1,5,4,'#563947');box(j,1,5,2,'#ffd989')}
+   box(0,0,w,1,'#ffedbc')
   }
  })
 }
@@ -2102,6 +2405,7 @@ function drawWalk(o){
  }
 }
 function propSprite(o){
+ if(o.detached)return;
  let x=o.x,y=o.y,w=o.w,h=o.h,k=o.kind;
  if(!alive(o)){
   if(k==='glass'){
@@ -2298,14 +2602,14 @@ function activity(g,cam,t){
 // surfaces are appended so a saved map ID from an earlier build stays valid.
 const flights=[
  // x, run, start and end height, finish on the landing to the right
- [376,110,0,62],[783,81,12,60],[1272,100,0,64],[1557,76,0,63],
+ [376,110,0,62],[783,81,0,60],[1272,100,0,64],[1557,76,64,117],
  [2209,101,0,54],[2398,92,54,105],[2886,94,0,64],[3611,107,0,61],
- [3773,87,61,120],[4472,88,0,62],[4884,76,45,91],[5246,84,65,56],
+ [3773,87,61,120],[4472,88,0,62],[4874,86,0,64],[5246,84,65,56],
  [5548,92,116,70],[5965,113,0,54],[6220,80,95,58]
 ];
 const roofPlan=[
  [287,52,90],[393,120,241],[651,83,44],[775,95,50],[1116,116,108],
- [1289,128,95],[1384,128,80],[1607,117,131],[1480,64,69],[1633,63,155],
+ [1289,128,95],[1384,128,80],[1633,117,105],[1502,64,56],[1558,64,230],
  [1752,133,229],[1981,133,210],[1950,66,79],[2058,66,132],
  [2188,101,80],[2664,105,80],[2652,53,102],[2520,54,93],[3135,117,92],[3181,64,70],
  [3482,109,91],[3584,80,85],[4025,120,100],[4125,120,158],[4283,120,166],
@@ -2320,7 +2624,7 @@ function townState(blocks,solid,items){
  // Concrete stair strings are one-way floors. A jump goes through the
  // underside. The low lane stays open when the player drops through.
  for(let [x,w,low,high] of flights){
-  let b=solid('steps',x,low-6,w,6,Infinity,true);b.low=low;b.high=high
+  let b=solid('steps',x,low-6,w,6,Infinity,true);b.low=low;b.high=high;b.risers=Math.ceil(Math.abs(high-low)/4)
  }
  for(let b of blocks){
   if(b.one&&b.kind!=='steps'){
@@ -2329,10 +2633,16 @@ function townState(blocks,solid,items){
  }
  // New finds are deliberately outside the street-level pickup line.
  for(let [x,h,k] of [[443,120,3],[1184,116,1],[1690,117,2],[2144,133,1],[3517,109,2],[4180,120,3],[5060,128,2],[5941,124,3],[6227,140,4]])items.push({x,y:G-h-14,k});
+ // These late additions must not renumber the previous checkpoint geometry.
+ // The gap in the tram station canopy makes the player choose an approach
+ // to the points. The customs catwalk stays up if the café awning falls.
+ for(let [x,z,w,trim] of [[2882,125,94,'steel'],[3024,117,111,'steel'],[5686,131,75,'tile']]){
+  solid('walk',x,z-8,w,8,Infinity,true).trim=trim
+ }
  const devices=[],props=[];
  function put(kind,x,h,name,gate=-1){devices.push({kind,x,y:G-h,name,gate,mask:0,at:-10})}
  put('bell',178,0,'ДОМОФОН');
- for(let x of [671,2269,3610,4503,5972])put('bay',x,0,'СЕРВИС');
+ for(let x of [671,2269,3629,4503,5972])put('bay',x,0,'СЕРВИС');
  put('soda',1214,0,'ГАЗИРОВКА');
  put('attic',1649,117,'КЛАДОВКА');
  put('scan',1885,66,'СКАНЕР',0);put('bag',2110,0,'НАКЛАДНАЯ',0);
@@ -2345,7 +2655,7 @@ function townState(blocks,solid,items){
  function prop(kind,x,h,w,height,life=1,surprise=0){
   props.push({kind,x,y:G-h-height,w,h:height,hp:life,max:life,surprise,hit:0,idx:props.length})
  }
- for(let [x,h,w,height] of [[318,0,28,40],[446,62,34,41],[587,62,29,39],[916,0,34,44],[1387,0,32,45],[1528,0,34,44],[1760,0,23,47],[2019,66,30,44],[2201,0,26,48],[2335,0,24,36],[3096,64,26,35],[3249,0,26,42],[4614,0,23,41],[5224,0,28,43],[5716,0,26,44],[6092,0,23,52]])prop('glass',x,h,w,height);
+ for(let [x,h,w,height] of [[318,0,28,40],[522,62,34,41],[587,62,29,39],[916,0,34,44],[1387,0,32,45],[1528,0,34,44],[1760,0,23,47],[1987,66,30,44],[2201,0,26,48],[2335,0,24,36],[3096,64,26,35],[3249,0,26,42],[4614,0,23,41],[5224,0,28,43],[5716,0,26,44],[6092,0,23,52]])prop('glass',x,h,w,height);
  for(let [x,h,k] of [[559,0,1],[1421,64,2],[5152,0,0],[6120,0,4]])prop('sofa',x,h,47,24,14,k);
  for(let [x,h] of [[1816,0],[1912,0],[2140,66],[5258,0]])prop('shelf',x,h,36,45,16);
  for(let x of [847,2342,3397,5311,6018])prop('scooter',x,0,24,32,6);
@@ -2359,14 +2669,22 @@ function townState(blocks,solid,items){
 }
 function stairY(b,x){
  // Both ends of the industrial stairs must meet their landings, including odd widths.
- if(b.risers)return G-b.low-round((b.high-b.low)*round(clamp((x-b.x)/b.w,0,1)*b.risers)/b.risers);
- return G-b.low-round((b.high-b.low)*clamp(Math.floor((x-b.x)/6)*6,0,b.w)/b.w)
+ let j=round(clamp((x-b.x)/b.w,0,1)*b.risers);
+ return G-b.low-round((b.high-b.low)*j/b.risers)
 }
 function stepHeight(b,x){
  return b.kind==='steps'?stairY(b,x):b.y
 }
+// The exact same tread edges are painted in Tallinn and Kopli.
+function treads(b,paint){
+ let u=0;
+ for(let j=0;j<=b.risers;j++){
+  let end=Math.min(b.w,Math.ceil((j+.5)*b.w/b.risers));
+  paint(u,end-u,stairY(b,b.x+j*b.w/b.risers),j);u=end
+ }
+}
 function crossedStair(p,b,was,before){
- if(p.drop>0||p.x<b.x-1||p.x>=b.x+b.w||p.vy<0)return false;
+ if(p.drop>0||p.x<b.x||p.x>=b.x+b.w||p.vy<0)return false;
  let h=stairY(b,p.x);
  return before<=h+(was?6:.01)&&p.y>=h-(was?5:0)&&(!p.floor||h<p.y)
 }
@@ -2622,12 +2940,17 @@ function stage(){
  function cell(x,h=0){solid('cell',x,h,20,28,8)}
  function carAt(x){solid('car',x,0,88,40,44)}
  function med(x,h=0){items.push({x,y:G-h-14,heal:3})}
+ const clearSpawns={3536:3570,3574:3648,4024:4044,4669:4648,5603:5632,5674:5751};
  // g patrol, b breacher, h heavy, d paratrooper. Optional reinforcements in co-op.
  function foes(...positions){
   for(let [x,k='g',h=0,players=1] of positions){
    if(team.length<players&&!challenge)continue;
    let type={g:4,h:5,b:6,d:7}[k],life=[0,0,0,0,28,65,21,23][type]+(team.length-1)*(type===5?9:3);
-   enemies.push({type,x,chute:type===7,y:type===7?38:G-h,home:x,base:G-h,hp:life,max:life,face:-1,vx:0,vy:0,walk:0,ground:type!==7,
+   // Spawn on clear pavement. The original survey coordinate remains
+   // the persistent key for older saves and ticket-dependent swaps.
+   let mapId=x;
+   x=clearSpawns[mapId]??mapId;
+   enemies.push({type,x,mapId,chute:type===7,y:type===7?38:G-h,home:x,base:G-h,hp:life,max:life,face:-1,vx:0,vy:0,walk:0,ground:type!==7,
     kick:0,hit:0,stun:0,timer:.53+(x%11)*.043,phase:'wait',burst:0,angle:0,wake:false})
   }
  }
@@ -2640,7 +2963,7 @@ function stage(){
  crate(308);cell(343);foes([405],[462,'g',0,3]);
  bridge(486,62,151);crate(502,2);cell(568,62);foes([605,'g',62],[696,'b']);carAt(724);cell(824);
  bridge(864,60,158);bridge(960,116,169);wall(1003,4);crate(1062);cell(1096);foes([896,'g',60],[1040,'g',116],[1157],[1164,'d',104,2]);med(1221,116);
- wall(1280,2,2);cell(1358);bridge(1372,64,130);bridge(1490,117,129);foes([1425,'g',64],[1482,'b'],[1552,'g',117],[1590,'d',87],[1542,'g',0,4]);
+ wall(1280,2,2);cell(1358);bridge(1372,64,130);bridge(1490,117,70);foes([1425,'g',64],[1482,'b'],[1552,'g',117],[1590,'d',87],[1542,'g',0,4]);
  carAt(1645);crate(1748,2);cell(1780);bridge(1789,66,120);med(1840,66);foes([1870,'g',66],[1920,'h'],[1960,'b',0,2]);
  relay(0,0);cell(2060);crate(2140);foes([2111],[2185,'d',110,3]);
  // Depot. Narrow high routes, parked tram cars and a two-storey checkpoint.
@@ -2648,16 +2971,20 @@ function stage(){
  bridge(2490,105,230);cell(2560,105);crate(2658,3);foes([2665,'g',105],[2754,'h']);cell(2790);cell(2848);carAt(2880);
  bridge(2820,57,90);bridge(2980,64,194);wall(3030,2,2);crate(3128,1,64);med(3050,64);
  foes([2949,'d',118],[3112,'g',64],[3188,'d',106],[3195,'b'],[3215,'g',0,3]);
- bridge(3265,55,115);bridge(3345,109,138);wall(3467,4,2);cell(3410,109);crate(3534);foes([3310,'g',55],[3455,'g',109],[3536,'h'],[3574,'b',0,2]);cell(3585);med(3642);
+ bridge(3265,55,79);bridge(3345,109,138);wall(3467,4,2);cell(3410,109);crate(3534);foes([3310,'g',55],[3455,'g',109],[3536,'h'],[3574,'b',0,2]);cell(3585);med(3642);
  bridge(3718,61,154);bridge(3860,120,165);carAt(3746);cell(4006);foes([3813,'g',61],[3870,'d',101,3],[3935,'g',120],[3973,'b'],[4024,'b']);
  wall(4060,2);cell(4098);bridge(4106,64,108);med(4130,64);
  relay(1,63);foes([4172,'g',64],[4222,'h'],[4349,'d',128],[4385,'g',0,2],[4456,'b']);crate(4414,2);
  // Viru. Gaps cut through stone screens provide alternate low routes.
- bridge(4560,62,147,true);bridge(4704,115,171,true);wall(4668,4,2,'stone');cell(4743,115);crate(4628,1,62);
+ bridge(4560,62,172,true);bridge(4704,115,171,true);
+ // The Viru stonework ends flush with the promenade, with no lip
+ // left behind after the player breaks just the third course.
+ for(let x of [4668,4700])for(let [z,h] of [[0,16],[16,15],[31,16],[47,15]])solid('stone',x,z,32,h,33);
+ cell(4743,115);crate(4603,1,62);
  foes([4582,'b'],[4669,'g',62],[4824,'h',115],[4883,'d',70],[4935,'b',0,2]);
  wall(4960,1,2,'stone');cell(5040);carAt(5080);bridge(5124,65,168);foes([5100,'d',111],[5180,'g',65],[5227,'h'],[5267,'d',129,4]);med(5302);
  bridge(5330,56,94,true);bridge(5390,116,185,true);crate(5372,3);cell(5344);wall(5556,2,2,'stone');foes([5361,'g',56],[5466,'g',116],[5520,'d',80,3],[5603,'h'],[5674,'b']);
- cell(5624,116);bridge(5650,70,130);carAt(5644);bridge(5790,124,111);foes([5720,'g',65],[5853,'h',124],[5882,'d',65],[5940,'b'],[5990,'g',0,2]);
+ cell(5624,116);bridge(5650,70,130);carAt(5644);bridge(5790,124,111);foes([5720,'g',70],[5853,'h',124],[5882,'d',65],[5940,'b'],[5990,'g',0,2]);
  med(5970);wall(6030,3,2,'stone');cell(6100);cell(6146);bridge(6080,95,142,true);foes([6153,'g',95],[6222,'b'],[6298,'h'],[6330,'d',125]);
  bridge(6300,58,136);med(6320,58);crate(6395);relay(2,106);bridge(6485,51,114);
  foes([6402,'g',58],[6467,'h'],[6579,'d',82],[6640,'g'],[6683,'d',118,2],[6718,'b',0,3]);cell(6600);
@@ -2666,11 +2993,17 @@ function stage(){
  crate(ARENA+146,2);crate(ARENA+342,2);
  // The stop roof, tram service gantry and Viru parapet bridge holes
  // in the upper route. Append only so older checkpoint object IDs survive.
- bridge(695,95,84);bridge(2743,125,94);bridge(4912,91,117,true);
+ bridge(695,95,84);bridge(2743,125,94);bridge(4960,64,69,true);
  fillStreet(items);
  const town=townState(blocks,solid,items);
  blocks.forEach((b,i)=>b.mapId=i);items.forEach((o,i)=>o.mapId=i);
- for(let e of enemies)e.mapId=e.x;arrange(items,enemies);
+ arrange(items,enemies);
+ // Finish the ticket lookup before moving rewards onto their supports.
+ for(let o of items){
+  if(o.x===7243){o.x=7323;o.y=G-62-14}
+  if(o.x===2561){o.x=2600;o.y=G-105-14}
+  if(o.x===4896){o.x=4986;o.y=G-64-14}
+ }
  return {blocks,enemies,items,relays,...streetState(blocks),...town,localProps:town.props.filter(o=>o.x<W+120)}
 }
 function player(seat,x,y=G){
@@ -3053,7 +3386,8 @@ function takeItem(o){
   g.loot[k]++;a.seat.items++;
   let u=clamp(a.x,g.cam+89,g.cam+W-89),v=g.dock?a.y-71:Math.max(77,a.y-71);
   a.perk={label:(amount?'+'+amount+' HP  ':'')+perks[k],k,until:g.time+2.35};
-  pop(u,v,bonusNames[k],heals?mint:gold,1.42);pop(u,v+13,(amount?'+'+amount+' HP  ':'')+perks[k],cream,1.53);
+  // The street already shows both lines on the player's plate.
+  if(g.dock){pop(u,v,bonusNames[k],heals?mint:gold,1.42);pop(u,v+13,a.perk.label,cream,1.53)}
   ring(a.x,center(a),34,heals?mint:gold);bits(a.x,a.y-15,heals?mint:gold,9,'spark',.62);
   sfx(['medical','dash','bell','steel','arc','medical','metal','wood'][k],.72,[.86,1.4,1.1,1.6,1.47,1,.65,1.42][k],a.x);
   return false
@@ -3062,7 +3396,8 @@ function takeItem(o){
 }
 function bonusMeter(p,x,y){
  let j=0;
- if(p.perk?.until>game.time){
+ const separate=handheld&&!layout.side&&controllerSeat();
+ if(p.perk?.until>game.time&&(separate||streetFree(game,x,y,228,39))){
   let b=p.perk;box(x,y,228,39,'#0e182fef');blit(lootArt[b.k],x+5,y+5,28,28);
   fit(bonusNames[b.k],x+39,y+4,186,2,gold,'left',1);
   fit(b.label,x+39,y+21,186,2,mint,'left',1);
@@ -3071,6 +3406,7 @@ function bonusMeter(p,x,y){
  for(let [k,left] of [p.ward,p.sprint,p.refill,p.drill,p.power,0,p.shell,p.chips].entries()){
   if(!left)continue;
   let u=x+(j%3)*73,v=y+Math.floor(j/3)*22;j++;
+  if(!separate&&!streetFree(game,u,v,71,22))continue;
   box(u,v,71,22,ink);blit(lootArt[k],u+3,v+2,18,17);
   fit(k===6?'×'+left:Math.ceil(left)+'С',u+26,v+4,40,2,k===0?mint:gold,'left',1)
  }
@@ -3427,17 +3763,46 @@ function stepSpecials(dt){
  }
  g.clouds=g.clouds.filter(m=>m.t>0);g.drops=g.drops.filter(d=>d.t>0)
 }
-let fogPuff;
+// Composite the banks before applying transparency. Overlapping puffs
+// must never make opaque scenery or hide the edge of a one-way floor.
+const vapor=[];
+function cloudFrame(step){
+ return bake(224,170,()=>{
+  const wave=step*TAU/8;
+  function lobe(x,y,w,h,tone){
+   for(let j=0;j<h;j+=2){
+    let u=2*Math.round(w*.25*Math.sqrt(1-(1-j/h)**2));
+    box(x-u,y+j,u*2,2,tone);box(x-u,y+2*h-j-2,u*2,2,tone)
+   }
+  }
+  lobe(112,85,220,82,'#4e8d9d');
+  for(let [i,[x,y,w,h]] of [
+   [41,88,68,39],[78,62,86,44],[136,56,94,49],[169,86,86,50],
+   [95,108,119,51],[169,116,72,37],[50,116,65,33],[114,126,69,41],
+   [27,95,49,32],[77,65,57,38],[126,81,73,43],[198,91,49,28]
+  ].entries()){
+   let u=x+2*round(2*Math.cos(wave+i)),v=y+2*round(2*Math.sin(wave+i));
+   lobe(u,v,w,h,'#548899');
+   lobe(u,v-3,w-4,h-4,'#a1ebda');lobe(u+2,v+2,w-5,h-6,'#76bbb9');
+   lobe(u+1,v+6,w-10,h-10,'#669ea7');
+   let a=u-round(w*.3),b=v-round(h*.7);
+   box(a,b,11,2,'#d7ffec');box(a-4,b+2,6,2,'#bcf4e3')
+  }
+  for(let i=0;i<18;i++){
+   let x=25+(83*i+step*2)%161,y=47+((i*37+72-step*2)%72);
+   box(x,y,4+i%3*3,2,i%2?'#497f95':'#adf7db')
+  }
+ })
+}
 function supportArt(g){
- if(g.clouds.length&&!fogPuff)fogPuff=bake(66,66,()=>{
-  disc(33,33,32,'#46585a99');disc(33,30,30,'#99c9bfbf');disc(29,25,24,'#c6ebda7f')
- });
- c.save();c.beginPath();c.rect(round(g.cam)-3,g.top||0,(g.vw||W)+6,g.vh||G);c.clip();
- for(let m of g.clouds)alpha(.57*Math.min(1,m.t*2),()=>{
-  for(let i=0;i<19;i++){
-   let a=i*2.39+g.time*.19,r=m.r*Math.sqrt(i/31),s=53+Math.cos(i+g.time*4)*10;
-   let x=m.x+r*Math.cos(a)-s/2,y=m.y+r*Math.sin(a)*.69-s/2;
-   blit(fogPuff,x,y,s,s)
+ c.save();c.beginPath();c.rect(round(g.cam)-(g.sideView||0),g.dock?g.top:-g.topView,(g.vw||W)+2*(g.sideView||0),g.vh||G+g.topView);c.clip();
+ for(let m of g.clouds)alpha(.56*Math.min(1,m.t*2),()=>{
+  let idx=cfg.reduce?0:Math.floor(g.time*7)%8,w=m.r,h=w/1.32;
+  blit(vapor[idx]??=cloudFrame(idx),m.x-w,m.y-h,2*w,2*h);
+  // Wisps on the true protective perimeter.
+  for(let j=0;j<20;j++){
+   let a=j*TAU/20+(cfg.reduce?0:g.time*.12),x=m.x+w*Math.cos(a),y=m.y+h*Math.sin(a);
+   box(x-2,y,5,2,'#baffeb')
   }
  });
  c.restore();
@@ -3484,6 +3849,17 @@ function crack(b,p){
  if(!b.fragile||b.crack||!alive(b))return;
  b.crack=.57;b.owner=p;sfx('break',.35,1.26,b.x);bits(b.x+b.w/2,b.y,grey,6,'chip',.6)
 }
+function releaseFixtures(g,b,owner=null){
+ for(let m of g.items)if(m.x>=b.x&&m.x<b.x+b.w&&abs(m.y+14-b.y)<3)m.fall=4;
+ // Match by centre, even when the far end of the awning is off camera.
+ // On a restored checkpoint remove the fixture without paying twice.
+ for(let o of g.props){
+  let x=o.x+o.w/2;
+  if(x<b.x||x>=b.x+b.w||o.y+o.h!==b.y)continue;
+  if(owner&&o.hp)strikeProp(o,o.hp,owner);
+  o.hp=0;o.detached=true
+ }
+}
 function collapse(b){
  let g=game,p=b.owner;
  b.hp=0;p.seat.blocks++;g.destroyed++;if(g.destroyed===30){award("mess",p);accident(p,"mess")}score(p,35);
@@ -3491,7 +3867,7 @@ function collapse(b){
  if(riders.length)accident(riders[0],'floor');
  for(let e of g.enemies)if(e.y===b.y&&e.x>=b.x&&e.x<b.x+b.w)e.ground=false;
  for(let a of riders){a.coyote=.16;a.ground=false;a.floor=null}
- for(let m of g.items)if(m.x>=b.x&&m.x<=b.x+b.w&&abs(m.y+14-b.y)<3)m.fall=4;
+ releaseFixtures(g,b,p);
  for(let o of g.near)if(alive(o)&&!o.one&&o.x>=b.x&&o.x<b.x+b.w&&o.y+o.h===b.y)breakBlock(o,1e3,p);
  for(let i=0;i<6;i++)chunk(p,b.x+(i+.5)*b.w/6,b.y+6,rand(-38,38),rand(-70,24),false);
  sfx('break',.72,.59,b.x);kickCam(3,.014);bits(b.x+b.w/2,b.y,'#734d45',12,'chip')
@@ -3878,7 +4254,7 @@ function arrange(items,enemies){
  let swaps=[[696,1157],[1482,2515],[2949,3188],[3813,3935],[4582,4669],[5603,5674],[6298,6222]];
  for(let [j,[x,y]] of swaps.entries()){
   if(!(s&(j%2+1)))continue;
-  let a=enemies.find(e=>e.x===x),b=enemies.find(e=>e.x===y);
+  let a=enemies.find(e=>e.mapId===x),b=enemies.find(e=>e.mapId===y);
   if(!a||!b)continue;
   for(let key of ['type','hp','max'])[a[key],b[key]]=[b[key],a[key]]
  }
@@ -4101,10 +4477,12 @@ function badge(index,x,y,got,z=4){
 }
 function badgeToast(g){
  let m=g.medal;if(!m||g.time-m.at>2.25||m.i<0||g.stamp?.t>0||g.boss||g.party.some(p=>p.perk?.until>g.time))return;
- let v=team.length===4?155:106,x=512,col=tiers[stamps[m.i][3]];
+ let duo=team.length===2,v=team.length<=2?22:106,x=duo?636:512,w=duo?244:358;
+ if(!streetFree(g,x-w/2,v,w,37,true))return;
+ let col=tiers[stamps[m.i][3]];
  alpha(clamp((2.25-g.time+m.at)*5,0,1),()=>{
-  box(x-179,v,358,37,ink);box(x-179,v,4,37,col);badge(m.i,x-152,v+17,true,3);
-  fit(stamps[m.i][1],x+16,v+11,300,2,col,'center',1)
+  box(x-w/2,v,w,37,ink);box(x-w/2,v,4,37,col);badge(m.i,x-w/2+24,v+17,true,3);
+  fit(stamps[m.i][1],x+16,v+11,w-56,2,col,'center',1)
  })
 }
 function turnBook(d){
@@ -4248,7 +4626,10 @@ function rewindStats(){
  g.bag=[0,1,2].map(i=>g.cp>i);
  g.taken=new Set(a.taken);g.defeated=new Set(a.defeated);
  // Keep broken scenery in the map so its destruction survives the next checkpoint too.
- for(let b of g.blocks)if(a.broken.includes(b.mapId))b.hp=0;
+ for(let b of g.blocks)if(a.broken.includes(b.mapId)){
+  b.hp=0;
+  if(b.fragile)releaseFixtures(g,b)
+ }
  g.enemies=g.enemies.filter(e=>!g.defeated.has(e.mapId));
  g.items=g.items.filter(o=>!g.taken.has(o.mapId));
  for(let s of team)Object.assign(s,counts(a.seats.find(t=>t.hero===s.hero)||{},heroStats))
@@ -4560,8 +4941,11 @@ function updatePlayer(p,dt){
  p.shot=Math.max(-.012,p.shot-dt);
  if(p.ground)p.coyote=.117;
  if(tap.jump){
-  if(k.down&&p.floor?.one){p.drop=.2;p.dropY=p.floor.y;p.coyote=0;p.buffer=0;p.y+=2;p.ground=false}
-  else p.buffer=.15
+  if(k.down&&p.floor?.one&&canStand(p.x,p.y+2)){
+   // A drop from a stair bypasses that flight, not a second deck which
+   // happens to share its endpoint height.
+   p.drop=.2;p.dropY=p.floor.kind==='steps'?p.y:p.floor.y;p.coyote=0;p.buffer=0;p.y+=2;p.ground=false}
+  else if(!k.down||!p.floor?.one)p.buffer=.15
  }
  let dir=Number(k.right)-Number(k.left),h=heroes[p.type];
  if(pref.toggle&&(tap.fire||p.fireQueued))p.sticky=!p.sticky;
@@ -4897,8 +5281,8 @@ function breakSpan(g,b){
   }
   if(o.one)explode(o.x+o.w/2,o.y+7,34,false)
  }
- // The last chips were on the right crate. Drop the pickup with its support.
- for(let o of g.items)if(o.x>ARENA+320&&o.y<G-20)o.fall=0;
+ // Release the chips with the right wing. Zero is the sleeping state.
+ for(let o of g.items)if(o.x>ARENA+320&&o.y<G-20)o.fall=1;
  b.rubble=debris;b.breaking=null;b.fallTime=0;
  kickCam(5,.04);sfx('break',.85,.64)
 }
@@ -5072,16 +5456,36 @@ function flightWarnings(b,t){
 }
 
 /* view */
-let skyline,street,pavement,poster,logo,haze;
+let skyline,skyBorder,street,pavement,poster,logo,haze,sideShade;
+// Extend the panorama once. Pulling back during a jump must not stretch
+// the sun, change the speed of the clouds or reveal hard vertical seams.
+function overscan(){
+ skyBorder=bake(skyline.width+256,452,()=>{
+  const w=skyline.width;
+  c.translate(128,144);
+  blit(skyline,0,0);
+  c.save();c.scale(-1,1);
+  c.drawImage(skyline,0,0,128,308,0,0,128,308);
+  c.drawImage(skyline,w-128,0,128,308,-w-128,0,128,308);c.restore();
+  c.save();c.scale(1,-1);c.drawImage(skyline,0,0,w,22,-128,0,w+256,144);c.restore();
+  let twilight=c.createLinearGradient(0,-144,0,0);
+  twilight.addColorStop(0,'#2d2850');twilight.addColorStop(.85,'#873e609b');twilight.addColorStop(1,'#873e6000');
+  box(-128,-144,w+256,144,twilight)
+ });
+ sideShade=bake(100,1,()=>{
+  let h=c.createLinearGradient(0,0,100,0);
+  h.addColorStop(0,'#11152fb0');h.addColorStop(.58,'#18142f43');h.addColorStop(1,'#18142f00');box(0,0,100,1,h)
+ })
+}
 function makeArt(){
  skyline=bake(924,308,()=>{c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';blit(city,0,0,924,308)});
- street=cityStrips();pavement=road();
+ overscan();street=cityStrips();pavement=road();
  poster=bake(UW,UH,()=>{c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';blit(keyArt,0,0,UW,UH)});
  logo=makeLogo();airframe=paintHelicopter();makeRotors();makeHitFrames();prepareFlame();
  // Wind down the shopfront contrast behind the active lanes.
  haze=bake(W,G,()=>{
-  let h=c.createLinearGradient(0,76,0,G);
-  h.addColorStop(0,'#1b163400');h.addColorStop(.63,'#1b173c26');h.addColorStop(1,'#0e143950');
+  let h=c.createLinearGradient(0,30,0,G);
+  h.addColorStop(0,'#19114300');h.addColorStop(.44,'#1e193939');h.addColorStop(1,'#0a1a395e');
   c.fillStyle=h;c.fillRect(0,0,W,G)
  });
  cacheRampart();
@@ -5103,15 +5507,14 @@ function drawCity(cam,t){
  let pad=game.sideView||0,rise=game.topView||0;
  let off=round((skyline.width-W)*cam/ARENA);
  if(rise){
-  // Extra sky follows at a distance behind the masonry.
-  blit(skyline,-off-pad,-16-rise,skyline.width+2*pad,skyline.height+rise)
+  blit(skyBorder,-off-128,-160)
  }else blit(skyline,-off,-16);
  flock(cam,t);
  if(cam<4550){
   let x=531-(cam*.21+t*6+144)%563,y=76+Math.sin(t*.75)*4;
   alpha(.65,()=>aircraft(x,y,t,.23))
  }
- box(0,193,W,59,'#af625821');
+ box(-pad,193,W+2*pad,59,'#af625821');
 }
 function flock(cam,t){
  for(let i=0;i<6;i++){
@@ -5306,7 +5709,8 @@ function drawFx(g){
 }
 function marker(p,peers){
  let col=colors[p.seat.slot],x=clamp(p.x,game.cam+12,game.cam+(game.vw||W)-12),y=p.y-59;
- let top=game.dock?game.top+game.vh*.16:(game.boss&&team.length>1?(game.stamp?.t>0?75:64):42)-(game.topView||0);
+ let top=game.dock?game.top+game.vh*.18:
+  (game.boss&&team.length>1?(game.stamp?.t>0?81:69):42)*(1+(game.extraView||0)/H)-(game.topView||0);
  // Move to the side near the top edge. Keep names off fighters' faces and other markers.
  const free=(u,v)=>u>game.cam+10&&u<game.cam+(game.vw||W)-10&&v>=top
   &&!peers.some(a=>abs(a.x-u)<21&&abs(a.y-v)<15)
@@ -5333,7 +5737,7 @@ function renderWorld(){if(game.dock)return drawDock10();
  // Render an overscan region on tall arcs. A solo camera can pan a little.
  // A shared camera keeps the street and every jump inside the picture.
  let rise=g.topView=round(g.look||0);
- let extra=Math.max(0,rise-(g.party.length===1&&!g.boss?24:0));
+ let extra=g.extraView=Math.max(0,rise-(g.party.length===1&&!g.boss?24:0));
  let pad=g.sideView=round(extra*W/H*.5);
  c.save();c.translate(pad,rise);
  if(g.boss&&cam===ARENA&&!rise){
@@ -5343,7 +5747,7 @@ function renderWorld(){if(game.dock)return drawDock10();
   if(cam<4850)alpha(.64,()=>blit(distanceArt,-round(cam*.406),0));
   c.save();c.translate(-cam,0);
   for(let i=Math.floor((cam-pad)/1024);i<=Math.floor((cam+W+pad)/1024);i++)if(street[i])blit(street[i],i*1024,0);
-  townMotion(g,cam,t);drawConvoy();drawPass();blit(haze,cam,0);
+  townMotion(g,cam,t);drawConvoy();drawPass();blit(haze,cam-pad,0,W+2*pad,G);
   for(let j=0;j<4;j++)if(j===0||g.cp>=j){
    let x=[18,2114,4430,6666][j];if(x>cam-50&&x<cam+W)cloth(x,G-110,t)
   }
@@ -5426,8 +5830,8 @@ function renderWorld(){if(game.dock)return drawDock10();
    (g.robot&&g.time<g.robot.until&&y<120&&y>93&&abs(g.robot.x-x)<w/2+125);
   for(let j=0;j<8&&y>=floor&&blocked();j++)y-=13;
   if(y<floor||blocked())continue;
-  if(f.s.length>6)notes++;
-  labels.push({x,y,w});
+  if(f.s.length>6){if(labels.some(a=>a.s===f.s))continue;notes++}
+  labels.push({x,y,w,s:f.s});
   if(f.s.length>6)box(x-w/2-3,y-2,w+6,11,'#12162fcc');
   txt(f.s,x,y,1,f.col,'center',0,1)
  }
@@ -5441,7 +5845,9 @@ function renderWorld(){if(game.dock)return drawDock10();
   box(x,y,1+j%2,1,j%3?'#ffc061aa':'#fa5c36')
  }
  if(pad){
-  for(let x of [-pad,W])box(x,-rise,pad,H+rise,'#11152f95')
+  const depth=pad+Math.min(pad,24);
+  blit(sideShade,-pad,-rise,depth,H+rise);
+  c.save();c.translate(W+pad,0);c.scale(-1,1);blit(sideShade,0,-rise,depth,H+rise);c.restore()
  }
  c.restore();c=ctx;c.imageSmoothingEnabled=false;
  let q=Math.min(g.blast,7)*cfg.shake*.01*(cfg.reduce?.26:1),a=(g.time-(g.impulseAt||0))*60;
@@ -5511,16 +5917,26 @@ function plates(){
   txt(p.cd?Math.ceil(p.cd)+'С':'ПРИЁМ',x+216,y+44,2,p.cd?grey:gold,'right')
  }
 }
+// UI coordinates are twice world resolution at the default zoom.
+// Keep secondary overlays clear of jumping heroes, tags and hostile fire.
+function streetFree(g,x,y,w,h,avoidFire=false){
+ let u=(W+2*(g.sideView||0))/UW,v=(H+(g.extraView||0))/UH;
+ let left=round(g.cam)-(g.sideView||0)+x*u,right=left+w*u,top=y*v-(g.topView||0),bottom=top+h*v;
+ return !g.party.some(p=>p.x>left-20&&p.x<right+20&&p.y>top-5&&p.y<bottom+64)&&
+  (!avoidFire||!g.shots.some(b=>b.bad&&b.x>left-6&&b.x<right+6&&b.y>top-6&&b.y<bottom+6))
+}
 function hud(stack=false,external=false){if(game.dock)return dockHUD(stack,external);
  let g=game;
  if(!stack)plates();badgeToast(g);
  let ey=team.length===4?115:20;
  if(!stack&&(team.length<4||!g.boss&&!(g.stamp?.t>0))){
   let sx=UW-(handheld?22:88);
-  skew(sx-155,ey-6,168,53,'#0b1022b5');
-  txt(String(g.score).padStart(7,'0'),UW-(handheld?22:88),ey,3,cream,'right',1,3);
-  if(g.combo>1&&g.chain>0)txt(g.combo+'× КОМБО',UW-(handheld?22:88),ey+27,2,gold,'right',1,2);
-  else txt((challenge?'★ ':'')+'№'+tickets[g.log.ticket]+'  '+vouchers10(g.score)+' ЖЕТ.',UW-(handheld?22:88),ey+27,2,white,'right',1,2)
+  if(streetFree(g,sx-155,ey-6,168,53)&&!(team.length===4&&g.party[3].perk?.until>g.time)){
+   skew(sx-155,ey-6,168,53,'#0b1022b5');
+   txt(String(g.score).padStart(7,'0'),sx,ey,3,cream,'right',1,3);
+   if(g.combo>1&&g.chain>0)txt(g.combo+'× КОМБО',sx,ey+27,2,gold,'right',1,2);
+   else txt((challenge?'★ ':'')+'№'+tickets[g.log.ticket]+'  '+vouchers10(g.score)+' ЖЕТ.',sx,ey+27,2,white,'right',1,2)
+  }
  }
  if(g.boss){
   let y=team.length>1&&!stack?103:28;
@@ -5543,6 +5959,9 @@ function hud(stack=false,external=false){if(game.dock)return dockHUD(stack,exter
   alpha(Math.min(1,s.t*3),()=>{
    let size=team.length===4?3:4;
    let w=Math.max(measure(s.title,size),measure(s.sub,2));
+   let lo=512-w/2-9,hi=512+w/2+9;
+   if(!stack&&g.party.some((p,i)=>p.perk?.until>g.time&&lo<i*248+252&&hi>i*248+16))y=Math.max(y,150);
+   if(!streetFree(g,lo,y-5,w+18,size*8+27))return;
    box(512-w/2-9,y-5,w+18,size*8+27,'#0e1229c7');
    fit(s.title,512,y,936,size,white,'center',2,2);
    fit(s.sub,512,y+size*8+4,929,2,gold,'center',1,1)
@@ -5902,7 +6321,7 @@ function credits(){
  head('ОБ ИГРЕ');
  blit(logo,44,164,397,168);
  txt('ОПЕРАЦИЯ «ДНЮХА»',489,153,3,white,'left',1);
- txt('ЭПИЗОД 01   /   ТАЛЛИНН   /   ДЕМО 11',489,193,2,gold);
+ txt('ЭПИЗОД 01   /   ТАЛЛИНН   /   ДЕМО 11.1',489,193,2,gold);
  txt('В ГРУППОВОМ ЧАТЕ',490,256,2,grey);
  txt('ИЛЬДАР, КОС, ТЁМА И САНЯ',490,282,3,white,'left',1);
  txt('ДО ДНЮХИ ОСТАЛОСЬ',490,340,2,grey);txt('ДОГОВОРИТЬСЯ О ВРЕМЕНИ',490,368,2,cream,'left',1);
@@ -7383,7 +7802,7 @@ function section11(){
  // Upper assembly gallery, rail of a travelling crane, skylight access.
  walk(24,602,101,'rail');walk(148,663,131,'sling');walk(262,722,147);
  walk(364,782,120,'rail');walk(215,842,126,'sling');walk(70,902,139);
- stair(135,135,902,984);walk(270,984,155);walk(399,1044,85,'rail');
+ stair(128,142,902,984);walk(270,984,155);walk(399,1044,85,'rail');
  walk(0,960,49,'rail');pick('mg',23,960);
  crate(279,722,24,21);pane(191,902,65);crate(384,984,26,35);
  guard(235,663,4);guard(387,722,7);guard(437,782,8);
@@ -7400,7 +7819,7 @@ function section11(){
  guard(1213,1044,6,true);pick('aid',556,1044);pick('aid4',609,1044);
  // The cable tower. Solid alternating landings are fall arrestors. Each
  // ends before the opposite wall. Open grilles allow a shorter descent.
- walk(1271,1014,217);put(1353,899,243,15,'slab');walk(1271,956,95,'rail');
+ walk(1271,1014,217);put(1353,899,145,15,'slab');walk(1271,956,95,'rail');
  walk(1471,850,125,'rail');put(1271,781,220,16,'slab');
  stair(1396,151,781,694);walk(1547,694,49);put(1392,649,204,17,'slab');
  walk(1271,591,128,'sling');put(1271,515,212,14,'slab');
@@ -7415,6 +7834,14 @@ function section11(){
  walk(1580,64,178);walk(1688,126,134,'rail');walk(1806,67,123,'breakaway');
  walk(1931,130,114,'breakaway');walk(2022,65,161);walk(2103,128,89,'rail');
  crate(1773,0,39,35);crate(2001,0,32,31);pick('aid',2158,128);
+ // Maintenance loop round the west end of the crane. Shorter and
+ // sheltered, but sealed with glass. Exits below the loft cache.
+ // Append for compatibility with the pN destruction masks on disk.
+ walk(120,724,57,'rail');stair(21,99,790,724);walk(0,790,21);
+ walk(77,845,63,'sling');pane(122,724,49);
+ // The blue inspection grille bypasses the long first turn of the
+ // cable tower. A catch deck sits 49px below, above the charcoal.
+ walk(1498,899,46,'hatch');put(1544,899,52,15,'slab');
  // Loads are shot loose directly. Their footprints coincide with defenders.
  loads.push([414,177,78],[402,868,722],[1519,754,649],[1410,611,515]);
  return {parts,people,gifts,loads}
@@ -7893,7 +8320,9 @@ function wreck11(g,dt){
  let v=g.terminal,e=v.truck,t=v.wreck;v.wreck+=dt;
  separateParty(g.party,dt);
  for(let p of g.party){
-  travel(p,dt);p.angle=p.kick=p.stun=p.hit=p.act=0;
+  // The simulation is frozen during the finish. Do not integrate
+  // the last running input for 4.35 seconds or walk off the quay.
+  p.vx=0;travel(p,dt);p.angle=p.kick=p.stun=p.hit=p.act=0;
   if(t>1.8){p.triumph=true;p.face=p.x<1900?1:-1}
  }
  for(let i=0;i<9;i++){
@@ -8190,7 +8619,7 @@ function portPlate11(){
  let t=prng(226),s=section11();
  return bake(2368,1696,()=>{
   c.translate(80,1312);
-  hall11(t);switchyard11(t);yardBack11(t);
+  hall11(t);switchyard11(t);yardBack11(t);decorateWorks();
   for(let b of s.parts){
    let {x,y,w,h,kind}=b;
    if(kind==='core'||kind==='tower'){
@@ -8205,19 +8634,39 @@ function portPlate11(){
   for(let x of [606,847,1078,1263]){
    steel10(x,-937,10,268);line(x,-817,x+(x===1263?-1:1)*86,-916,iron10,4)
   }
-  truss10(585,-947,696,23);
+  truss10(585,-947,696,23);sailingMarks();
   cable10(608,-913,1079,-923,103,blue11);cable10(848,-889,1266,-920,71,blue11);
-  for(let a of s.parts)if(a.structural&&a.kind!=='core'&&a.kind!=='tower'){
-   let {x,y,w,kind}=a;
+  let hardware=s.parts.filter(a=>a.structural&&a.kind!=='core'&&a.kind!=='tower'&&a.kind!=='breakaway');
+  // Draw all attachment points first, so a strut can never cut through a tread.
+  for(let {kind,x,y,w} of hardware){
    if(kind==='sling'){
-    for(let j of [x+6,x+w-7]){
-     line(j,y,j+(j<x+w/2?9:-9),y-82,iron10,2);box(j-3,y-7,8,12,ink);box(j-1,y-5,4,4,bronze11)
+    let high=x>636&&x<1271;
+    let girder=high?(y<=-900?-1036:-944):x>=1271?(y<0?-447:-111):y<-360?-716:-35;
+    if(!high){
+     // Both ends bolt into the side columns, including the two return slings.
+     let u=x>=1271?1271:18,end=x>=1271?1596:477;
+     box(u,girder-3,end-u,7,'#263047');box(u,girder-3,end-u,1,'#8a615a');
+     for(let i of [u+6,end-7])girderJoint(i,girder)
     }
-   }else if(kind!=='steps'){
+    if(high&&girder===-1036){
+     truss10(847,-1047,233,12,'#362e43');line(852,-1036,852,-938,iron10,4);
+     line(1076,-1036,1076,-938,iron10,4);
+     line(1076,-978,1018,-1036,blue11,3);line(852,-994,894,-1036,blue11,3)
+    }
+    for(let j of [x+6,x+w-7]){
+     let a=j+(j<x+w/2?9:-9);
+     line(j,y,a,girder,iron10,2);girderJoint(a,girder);box(j-3,y-7,8,12,ink);box(j-1,y-5,4,4,bronze11)
+    }
+   }else if(kind!=='steps'&&kind!=='hatch'){
     for(let j of [x+5,x+w-9]){
-     box(j,y+5,4,42,iron10);line(j,y+33,j+(j<x+w/2?28:-26),y+9,'#344459',3)
+     let leg=Math.min(28,round(w*.38));
+     box(j,y+5,4,leg,iron10);line(j,y+leg,j+(j<x+w/2?leg:-leg),y+9,'#344459',3);
+     box(j-1,y+leg,6,3,rail)
     }
    }
+  }
+  for(let a of hardware){
+   let {x,y,w,kind}=a;
    if(kind==='deck'||kind==='rail'){
     for(let j=x+7;j<x+w-3;j+=27)box(j,y-18,2,18,'#68474a');
     box(x+5,y-19,w-9,2,'#ad6846');box(x+5,y-19,w-9,1,'#efaa67');box(x+5,y-10,w-9,1,'#624344')
@@ -8227,12 +8676,13 @@ function portPlate11(){
     let col=kind==='slab'?'#ffcf9c':'#f4bd65';
     for(let j=x+3;j<x+w-2;j+=19)box(j,y,2,2,white);
     for(let j of [x,x+w-7]){box(j,y,7,4,col);box(j,y+4,7,2,ink)}
+    descentPaint(a)
    }
   }
   box(-50,G,2390,116,ink);box(-50,G,2390,6,'#745752');box(-50,G,2390,2,'#edc789');
   for(let x=0;x<2230;x+=32){box(x,G+7,27,10,blue11);box(x,G+12,17,2,'#425071');box(x+3,G+4,2,2,cream)}
   for(let i=0;i<970;i++)box(t()*2240,G+16+t()*76,1+t()*8,1,'#263452');
-  for(let [x,y,dir] of [[51,207,0],[392,41,0],[290,-107,0],[50,-242,0],[377,-593,0],[566,-828,1],[1424,-704,2],[1458,-153,2],[1482,192,1]]){
+  for(let [x,y,dir] of [[57,169,1],[390,67,0],[145,-68,0],[52,-227,0],[242,-361,0],[351,-514,0],[65,-620,0],[452,-742,1],[566,-828,1],[1482,-708,2],[1458,-153,2],[1563,195,1]]){
    c.save();c.translate(x,y);c.rotate(dir*Math.PI*.5);box(-9,-12,19,24,'#1a3945');frame(-9,-12,19,24,'#50777b');
    for(let s of [-1,1])line(s*6,-1,0,-7,'#ffc979',2);box(0,-6,2,13,'#ffc979');c.restore()
   }
@@ -8460,12 +8910,11 @@ function deck10(o,m){
  if(kind==='steps'){
   let a=stairY(o,x),b=stairY(o,x+w);
   line(x,a-15,x+w,b-15,'#654945',2);line(x,a-16,x+w,b-16,'#c68650');
-  for(let j=0;j<=o.risers;j++){
-   let i=round(Math.max(0,j-.5)*w/o.risers);
-   let u=x+i,v=stairY(o,x+j*w/o.risers);
-   if(!(j%5))box(u,v-16,2,18,'#845849');
-   let stepW=Math.min(x+w-u,Math.ceil(w/o.risers)+1);box(u,v,stepW,9,ink);box(u,v,stepW,2,'#ffdb95');box(u,v+3,stepW,3,tin10)
-  }return
+  treads(o,(i,stepW,v,j)=>{
+   let u=x+i;
+   if(!(j%5))box(u,v-16,2,16,'#845849');
+   box(u,v,stepW,9,ink);box(u,v,stepW,2,'#ffdb95');box(u,v+3,stepW,3,tin10)
+  });return
  }
  let glass=kind==='glass';
  box(x,y,w,h,ink);box(x,y+2,w,h-4,glass?'#427589':m?'#976140':iron10);
@@ -8520,8 +8969,23 @@ function yardGoal(g){
  }
  let p=g.party.find(alive)||g.party[0];
  if(g.party.some(a=>a.hp&&a.x>1662)&&g.party.some(a=>a.hp&&a.x<=1614))return 'СОБИРАЕМСЯ У «КИА»  →';
- return p.x<484?'НА КРЫШУ  ↑  '+Math.min(100,Math.max(0,Math.floor((G-p.y)/10.44)))+'%':p.x<1271?'ПО ФЕРМАМ НА ДРУГУЮ СТОРОНУ  →':
-  p.y>135?'К «КИА» КОСА  →':'К СТОЯНКЕ  ↓  ВНИЗ + ПРЫЖОК С РЕШЁТКИ'
+ if(p.x<484){
+  if(p.ground&&p.x<223&&G-p.y>=660&&G-p.y<790&&g.blocks.some(o=>o.x===122&&o.kind==='screen'&&o.hp>0))
+   return 'ЛЕВЫЙ ПРОХОД  ←  РАЗБЕЙ СТЕКЛО';
+  return 'НА КРЫШУ  ↑  '+Math.min(100,Math.max(0,Math.floor((G-p.y)/10.44)))+'%'
+ }
+ if(p.x<1271)return 'ПО ФЕРМАМ НА ДРУГУЮ СТОРОНУ  →';
+ if(p.y>135)return 'К «КИА» КОСА  →';
+ // Read the surface under the first active player's feet. A hatch can share a seam
+ // with a solid landing. The whole collision box must clear its edge.
+ let f=p.ground&&p.floor;
+ if(f?.kind==='steps')return f.high>f.low?'ПО ЛЕСТНИЦЕ ВЛЕВО  ←':'ПО ЛЕСТНИЦЕ ВПРАВО  →';
+ if(f?.kind==='slab')return f.x===1271?'К ПРАВОМУ КРАЮ  →':'←  К ЛЕВОМУ КРАЮ';
+ if(f?.one){
+  if(f.kind==='hatch'&&!canStand(p.x,p.y+2))return 'ВСТАНЬ В ЦЕНТРЕ РЕШЁТКИ';
+  return 'ВНИЗ + ПРЫЖОК  •  СКВОЗЬ РЕШЁТКУ'
+ }
+ return 'К СТОЯНКЕ  ↓'
 }
 function yardPrompt(g){
  for(let p of g.party){
@@ -8616,22 +9080,31 @@ function drawDock10(){
   box(x-21,y-2,42,16,ink);txt('↓ P'+(p.seat.slot+1)+' '+Math.ceil(p.down),x,y,1,mint,'center');
   box(x-19,y+10,38*(p.aid||p.down/(challenge?13:8)),2,p.aid?mint:red)
  }
- for(let f of g.floats.slice(-4))if(f.y>g.top&&f.y<g.top+h){
-  let a=measure(f.s)*.5+3;fit(f.s,clamp(f.x,g.cam+a,g.cam+w-a),Math.max(g.top+.2*h,f.y),270,1,f.col||white,'center',0,1)
+ // Limit combat numbers to unoccupied space. Keep the four most recent,
+ // budgeting world pixels at the same scale used when drawing the text.
+ let tags=[];
+ for(let f of g.floats.slice(-4).reverse()){
+  if(f.x<g.cam||f.x>g.cam+w||f.y<g.top||f.y>g.top+h)continue;
+  let a=Math.min(270,measure(f.s,1))*.5+3,x=clamp(f.x,g.cam+a,g.cam+w-a);
+  let y=Math.min(f.y,g.top+h*.89-9),top=g.top+h*.185;
+  for(let i=0;i<6&&y>=top;i++,y-=13){
+   if(peers.some(t=>abs(t.x-x)<a+13&&y+10>t.y&&y<t.y+18)||
+    g.party.some(p=>abs(p.x-x)<a+14&&y+10>p.y-43&&y<p.y+1)||
+    tags.some(t=>abs(t.x-x)<a+t.a&&abs(t.y-y)<12))continue;
+   if(f.s.length>6)box(x-a,y-2,a*2,11,'#10142cdb');
+   fit(f.s,x,y,270,1,f.col||white,'center',0,1);tags.push({x,y,a});break
+  }
  }
  c.restore();c=ctx;
  let amp=cfg.reduce?0:Math.min(3,g.blast||0)*cfg.shake*.01;
  c.drawImage(world,0,0,w,h,round(amp*Math.sin(t*89)),round(amp*Math.cos(t*75)),UW,UH);
- if(q){
-  if(q.wreck){if(q.disabled)fit('ЭТАП 02 ПРОЙДЕН',512,147,846,6,gold,'center',2,5)}
-  else{
-   let y=handheld&&controllerSeat()?526:476,x=232;
-   box(x,y,560,39,'#0d1026eb');
-   fit('ЭВАКУАТОР   /   0'+q.part+'   '+['','ТЯЖЁЛЫЙ ХОД','ДЕМОНТАЖ','ОТКАЗ СИСТЕМ'][q.part],x+280,y+5,548,2,cream,'center',1);
-   box(x+6,y+25,548,8,'#492537');box(x+6,y+25,548*q.truck.hp/q.truck.max,8,q.truck.hit?gold:red);
-   for(let a of [.325,.683])box(x+6+548*a,y+24,3,10,ink)
-  }
- }
+ if(q?.disabled&&q.wreck)fit('ЭТАП 02 ПРОЙДЕН',512,147,846,6,gold,'center',2,5)
+}
+function towMeter(q,x,y,w){
+ let name=['','ТЯЖЁЛЫЙ ХОД','ДЕМОНТАЖ','ОТКАЗ СИСТЕМ'][q.part];
+ fit('ЭВАКУАТОР  /  0'+q.part+'   '+name,x+w/2,y,w-12,2,cream,'center',1);
+ box(x,y+21,w,8,'#492537');box(x,y+21,w*clamp(q.truck.hp/q.truck.max,0,1),8,q.truck.hit?gold:red);
+ for(let a of [.325,.683])box(x+w*a,y+20,3,10,ink)
 }
 function dockHUD(stack,external){
  let g=game;if(!stack){c.save();c.translate(0,-8);plates();c.restore()}
@@ -8639,11 +9112,22 @@ function dockHUD(stack,external){
   box(748,14,180,54,'#101527ed');fit('КОПЛИ  /  02',838,23,163,2,gold,'center',1);
   fit(yardName(g),838,46,172,2,cream)
  }
- if(stack||external)return;
- box(0,516,UW,60,'#0a1022f5');let q=yardPrompt(g),l=g.line;
- let phrase=l&&l.until>=g.time?heroes[l.i].name+'  '+l.words:'';
- fit(q||phrase||yardName(g),512,523,985,2,q?aqua:phrase?heroes[l.i].tone:grey,'center',1);
- fit(rescueCue()||yardGoal(g),512,548,990,2,gold,'center',1)
+ let boss=g.terminal&&!g.terminal.wreck;
+ if(stack||external){
+  if(boss){box(232,526,560,39,'#0d1026eb');towMeter(g.terminal,238,531,548)}
+  return
+ }
+ box(0,516,UW,60,'#0a1022f5');
+ let q=yardPrompt(g),l=g.line,phrase=l&&l.until>=g.time?heroes[l.i].name+'  '+l.words:'';
+ if(boss){
+  // Leave the road and telegraphs visible, including in the near lane.
+  towMeter(g.terminal,22,531,405);
+  fit(q||phrase,726,523,548,2,q?aqua:heroes[l?.i]?.tone||white,'center',1);
+  fit(rescueCue()||yardGoal(g),726,phrase||q?548:538,548,2,gold,'center',1);
+ }else{
+  fit(q||phrase||yardName(g),512,523,985,2,q?aqua:phrase?heroes[l.i].tone:grey,'center',1);
+  fit(rescueCue()||yardGoal(g),512,548,990,2,gold,'center',1)
+ }
 }
 
 /* kianight */
