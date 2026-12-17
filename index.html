@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NF8vPh1W8mlacjxFbOI/72gBrwWcfrse0Mn6TI6OGq4='; style-src 'sha256-jlPSTyDJ/q8GetihRnpj+zQ65zA0c7psBdX62wTmxuc='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EanRnjMQawKr55kx/xViLJroJQRK6Gw+4bnW/mxy+MQ='; style-src 'sha256-fu41sZbNvDahTldHCglHVpE/ljs6tHtm7R5LMLPax3o='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,6 +13,7 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#070916;overflow:hidden}body{display:grid;place-items:center;user-select:none;touch-action:none}canvas{display:block;width:min(100vw,177.7777778vh);height:min(56.25vw,100vh);outline:none;object-fit:contain;image-rendering:pixelated}::backdrop{background:#070916}
 html,body{overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas.tv:not(.handheld){width:min(92vw,163.5555556vh);height:min(51.75vw,92vh)}
 canvas.handheld{position:fixed;object-fit:fill;touch-action:none;top:env(safe-area-inset-top,0px);left:env(safe-area-inset-left,0px);width:calc(100% - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));height:calc(100% - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 #boot{position:fixed;inset:0;background:#0b1022;display:grid;place-content:center;justify-items:center;gap:14px;color:#fffae5;text-align:center;font:700 clamp(13px,3vw,19px) monospace}#boot b{background:#ffbf35;color:#0b1022;padding:4px 23px;font:900 clamp(34px,10vw,64px) system-ui;transform:skew(-9deg) rotate(-3deg);box-shadow:0 6px #ee5634;margin:0 0 14px}#boot small{color:#50eaff}#boot button{border:none;background:#ffbf35;font:inherit;color:#0b1022;cursor:pointer;padding:12px 24px}#boot progress{width:min(65vw,330px);accent-color:#50eaff;height:12px}
 #actions,#spoken{position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
@@ -59,6 +60,7 @@ try {muted=localStorage.getItem('dnyukha-muted')==='1';const saved=JSON.parse(lo
 function save(){try{localStorage.setItem('tr-settings-1',JSON.stringify(cfg));localStorage.setItem('dnyukha-muted',muted?'1':'0')}catch{}mix()}
 function notice(s,d=2.3){alertText=s;alertTime=d}
 function change(m,s=0){
+ if(mode==='play'&&m!=='play')stopMotors();
  for(let d of devices)for(let k of ['up','down','left','right'])if(d.now[k])d.dur[k]=-Infinity;
  if(game)for(let p of game.party){p.sticky=false;p.queuedKit=null;p.useHold=0;p.useLatch=true}
  if(m==='play'||m==='shop')quick.clear();
@@ -180,6 +182,9 @@ window.addEventListener('keydown',e=>{
  if(boot.isConnected)return;
  if(listening&&mode==='custom'){captureBinding(e);return}
  if(e.altKey||e.metaKey||e.ctrlKey&&!e.code.startsWith('Control'))return;
+ if(e.code==='F2'||e.code==='F3'){
+  e.preventDefault();if(!e.repeat){if(e.code==='F2')openPads();else toggleTV()}return
+ }
  if(nativeKey(e))return;
  if(Object.values(bindings).some(set=>set.includes(e.code))||mode==='play'&&Object.values(pref.mapping).includes(e.code)){
   e.preventDefault();if(e.repeat)return;unlock();keys.add(e.code);quick.add(e.code);lastDevice='kb'
@@ -212,6 +217,7 @@ function zone(x,y,w,h,fn,item,name){
  let z={x,y,w,h,fn,item,name};zones.push(z);return z
 }
 function focusLost(){
+ stopMotors();learning=null;quarantine=null;
  dragBar=null;listening=false;blurred=true;focusReset=true;keys.clear();quick.clear();devices=[];releaseTouches();
  if(mode==='play'||mode==='intro'){heldPause=mode;change('pause')}
  if(ac?.state==='running')ac.suspend().catch(()=>{})
@@ -241,12 +247,26 @@ function poll(){
  let pads;try{pads=navigator.getGamepads?.()}catch{}
  for(let p of pads||[]){
   if(!p||p.connected===false)continue;
-  const b=i=>!!p.buttons[i]?.pressed||p.buttons[i]?.value>.48;
-  const x=p.axes[0]||0,y=p.axes[1]||0;
-  add('p'+p.index,{left:x<-.38||b(14),right:x>.38||b(15),up:y<-.48||b(12),down:y>.55||b(13),ok:b(0),back:b(1),jump:b(0),profile:b(2),fire:b(2)||b(7),skill:b(3)||b(5),dash:b(1)||b(4),pause:b(9),full:b(8),throwIt:b(pref.altKit?11:6),swapGun:b(pref.altKit?6:11)},p)
+  add('p'+p.index,padState(p),p)
  }
  devices=next;focusReset=false;
- for(let d of devices){if(d.tap.full)full();if(d.tap.mute)toggleMute()}
+ for(let d of devices){if(d.tap.full&&mode!=='pads')full();if(d.tap.mute)toggleMute()}
+ for(let i of motors.keys())if(!device('p'+i))stopMotor(i);
+ // A touchscreen tap or mouse click can reserve the keyboard seat before
+ // Windows exposes the integrated pad. Let a solo player use either input.
+ if(mode==='play'&&team.length===1&&team[0].id==='kb'){
+  let pad=devices.find(d=>d.pad&&(d.tap.ok||d.tap.fire||d.tap.skill||d.tap.dash||d.tap.pause));
+  if(game.soloPad&&!device(game.soloPad)){
+   game.soloPad=null;pauseGame();notice('ПРОПАЛ ГЕЙМПАД  •  ENTER ДЛЯ КЛАВИАТУРЫ')
+  }
+  if(pad)game.soloPad=pad.id;
+  pad=device(game.soloPad);
+  if(pad){
+   let keyboard=devices[0];
+   for(let field of ['tap','now','repeat'])for(let k in pad[field])keyboard[field][k]||=pad[field][k];
+   keyboard.proxy=pad.pad
+  }
+ }
  for(let seat of team){
   if(seat.id==='kb')continue;
   if(!device(seat.id)){
@@ -256,10 +276,181 @@ function poll(){
  }
 }
 const device=id=>devices.find(d=>d.id===id);
-function rumble(p,force=0.4,ms=90){
- if(!cfg.vibe||!p)return;
- let motor=device(p.seat.id)?.pad?.vibrationActuator;
- try{motor?.playEffect?.('dual-rumble',{duration:ms,strongMagnitude:force,weakMagnitude:force*.66})?.catch(()=>{})}catch{}
+
+/* gamepad */
+// Some Windows handhelds expose a raw HID layout rather than the standard map.
+// Keep profiles by device layout, never by the transient controller index.
+const padActions=[
+ ['ПРЫЖОК / ОК',0],['ПЕРЕКАТ / НАЗАД',1],['ОГОНЬ',2],['ПРИЁМ',3],
+ ['БРОСОК',6],['СМЕНА',11],['ПАУЗА',9],['ПОЛНЫЙ ЭКРАН',8]
+];
+const padProfileKey=p=>'dn-pad-1:'+String(p.id).slice(0,160)+':'+[p.mapping,p.buttons.length,p.axes.length].join('/');
+const padProfiles=new Map();
+let padIndex=0,learning=null,quarantine=null;
+function padProfile(p){
+ let key=padProfileKey(p);
+ if(!padProfiles.has(key)){
+  let a;
+  try{a=JSON.parse(localStorage.getItem(key))}catch{}
+  padProfiles.set(key,padActions.map(([_,b],i)=>/^(b\d{1,3}|[+-]\d{1,2})$/.test(a?.[i])?a[i]:'b'+b))
+ }
+ return padProfiles.get(key)
+}
+function buttonOn(p,i){
+ let b=p.buttons[i];
+ return typeof b==='number'?b>.48:!!b?.pressed||b?.value>.48
+}
+function signalOn(p,code){
+ let i=+code.slice(1);
+ return code[0]==='b'?buttonOn(p,i):(code[0]==='-'?-1:1)*p.axes[i]>.57
+}
+function padState(p){
+ let m=padProfile(p),on=i=>signalOn(p,m[i]);
+ let spare=i=>!m.includes('b'+i)&&buttonOn(p,i);
+ let x=p.axes[0]||0,y=p.axes[1]||0;
+ return {left:x<-.38||spare(14),right:x>.38||spare(15),up:y<-.48||spare(12),down:y>.55||spare(13),
+  ok:on(0),back:on(1),jump:on(0),profile:on(2),fire:on(2)||spare(7),skill:on(3)||spare(5),dash:on(1)||spare(4),
+  pause:on(6),full:on(7),throwIt:on(pref.altKit?5:4),swapGun:on(pref.altKit?4:5)}
+}
+function openPads(){
+ if(mode==='play')pauseGame();
+ if(!['controls','main','pause'].includes(mode))return;
+ if(mode!=='controls')back=mode;
+ padIndex=(device(lastDevice)?.pad||devices.find(d=>d.pad)?.pad)?.index??0;
+ learning=quarantine=null;alertTime=0;change('pads')
+}
+function currentPad(){
+ let p=device('p'+padIndex)?.pad;
+ if(!p&&!learning){p=devices.find(d=>d.pad)?.pad;if(p)padIndex=p.index}
+ return p
+}
+function bindPad(i){
+ if(learning){learning=null;return}
+ if(i===10){goBack();return}
+ let p=currentPad();
+ if(!p){notice('НАЖМИ КНОПКУ НА ГЕЙМПАДЕ');return}
+ if(i===8){
+  let pads=devices.filter(d=>d.pad);
+  padIndex=pads[(pads.findIndex(d=>d.pad.index===p.index)+1)%pads.length].pad.index;return
+ }
+ let key=padProfileKey(p);
+ if(i===9){
+  padProfiles.delete(key);try{localStorage.removeItem(key)}catch{}
+  notice('СТАНДАРТНАЯ СХЕМА XBOX');return
+ }
+ // Wait for the initiating button to come up. Ignore the movement stick,
+ // but allow signed analog triggers (including a rest position of -1).
+ learning={i,key,ready:false,until:clock+10};alertTime=0
+}
+function padInputs(){
+ let p=currentPad();
+ if(learning){
+  let l=learning;
+  if(!p||padProfileKey(p)!==l.key||clock>l.until||device('kb').tap.back){learning=null;return}
+  let idx=Array.prototype.findIndex.call(p.buttons,(_,i)=>buttonOn(p,i));
+  if(!l.ready){
+   if(idx<0){l.ready=true;l.rest=Array.from(p.axes)}
+   return
+  }
+  let axis=p.axes.findIndex((a,i)=>i>1&&abs(a-l.rest[i])>.6&&abs(a)>.62);
+  if(idx<0&&axis<0)return;
+  let code=idx>=0?'b'+idx:(p.axes[axis]>0?'+':'-')+axis;
+  let m=padProfile(p),j=m.indexOf(code);
+  if(j>=0)m[j]=m[l.i];
+  m[l.i]=code;learning=null;quarantine=code;
+  try{localStorage.setItem(l.key,JSON.stringify(m));notice('СОХРАНЕНО  •  '+padActions[l.i][0],1.2)}
+  catch{notice('СХЕМА СОХРАНЕНА ДО ЗАКРЫТИЯ ИГРЫ')}
+  sfx('move');return
+ }
+ if(quarantine){if(!p||!signalOn(p,quarantine))quarantine=null;return}
+ for(let d of devices){
+  let r=d.repeat;
+  if(d.tap.back){goBack();return}
+  if(r.left||r.right||r.up||r.down){
+   let dir=r.up||r.left?-1:1;
+   sel=(sel+11+dir*(r.up||r.down?2:1))%11;sfx('move');return
+  }
+  if(d.tap.ok){bindPad(sel);return}
+ }
+}
+function padPage(){
+ let w=handheld?layout.mw:UW,h=handheld?layout.mh:UH,tall=w<h;
+ if(!handheld)titleBg(.9);
+ let p=currentPad(),m=p&&padProfile(p),cx=w/2;
+ let y=round((h-(tall?740:570))/2),gap=tall?81:57;
+ let buttons=p&&Array.from(p.buttons,(_,i)=>i).filter(i=>buttonOn(p,i));
+ let axis=p&&p.axes.findIndex((v,i)=>abs(v)>.4&&(i<2||v>.55));
+ let info=!p?'ПОДКЛЮЧИ ГЕЙМПАД И НАЖМИ A':buttons.length?'КНОПКА  '+buttons.join(' + '):axis>=0?(axis<2?'СТИК   ':'ОСЬ   ')+axis+'   '+round(p.axes[axis]*100)+'%':'ЖДУ НАЖАТИЯ';
+ fit('ГЕЙМПАД  /  ПРОВЕРКА',cx,y+18,w-46,4,white,'center',2);
+ fit(p?'№'+(p.index+1)+'   '+String(p.id).toUpperCase().slice(0,49):'НЕТ СИГНАЛА',cx,y+64,w-40,2,aqua,'center',1);
+ box(28,y+90,w-56,40,ink);
+ fit(learning?'НАЖМИ НОВУЮ КНОПКУ  •  ESC ДЛЯ ОТМЕНЫ':info,cx,y+100,w-66,3,learning?gold:mint,'center',1);
+ let start=y+146,ww=(w-80)/2;
+ for(let i=0;i<11;i++){
+  let a=padActions[i],id=m?.[i],key=id?(id[0]==='b'?'№'+id.slice(1):'ОСЬ '+id):'—';
+  let label=a?padActions[pref.altKit&&(i===4||i===5)?9-i:i][0]+'    '+key:['ДРУГОЙ ГЕЙМПАД','СБРОСИТЬ СХЕМУ','НАЗАД'][i-8];
+  if(learning&&i===10)label='ОТМЕНА';
+  let x=i===10?cx-ww/2:32+i%2*(ww+16),v=start+Math.floor(i/2)*gap+(i===10?(tall?76:70):0);
+  touchButton(x,v,ww,gap-8,label,()=>bindPad(i),learning?learning.i===i:sel===i,i,2)
+ }
+ fit('ROG ALLY  •  COMMAND CENTER  →  GAMEPAD MODE',cx,start+gap*5+5,w-38,2,gold,'center',1);
+ fit('EMBEDDED CONTROLLER  →  ВКЛ. ПРОВЕРКА В JOY.CPL',cx,start+gap*5+31,w-38,2,cream,'center',1)
+}
+
+// The native pulse is bounded even if timers are frozen during shutdown.
+// Reset immediately on lifecycle events, and again at normal pulse expiry.
+const motors=new Map();
+function stopMotor(index){
+ let entry=motors.get(index);if(!entry)return;
+ motors.delete(index);clearTimeout(entry.timer);
+ let m=entry.motor;
+ function silence(){
+  try{m.playEffect?.('dual-rumble',{duration:1,strongMagnitude:0,weakMagnitude:0})?.catch(()=>{})}catch{}
+ }
+ try{
+  if(typeof m.reset==='function')m.reset()?.catch(()=>{if(!motors.has(index))silence()});
+  else silence()
+ }catch{silence()}
+}
+function stopMotors(){for(let i of motors.keys())stopMotor(i)}
+function rumble(p,force=.4,ms=90){
+ if(!cfg.vibe||!p||document.hidden||blurred||mode!=='play')return;
+ let input=device(p.seat.id),pad=input?.pad||input?.proxy,m=pad?.vibrationActuator;
+ if(!m?.playEffect)return;
+ let last=motors.get(pad.index),now=performance.now();
+ if(last&&now-last.at<55&&last.force>=force)return;
+ let duration=clamp(round(ms),12,125);
+ if(last)clearTimeout(last.timer);
+ let entry={motor:m,at:now,force};
+ motors.set(pad.index,entry);
+ entry.timer=setTimeout(()=>{if(motors.get(pad.index)===entry)stopMotor(pad.index)},duration+8);
+ try{m.playEffect('dual-rumble',{duration,strongMagnitude:force,weakMagnitude:force*.66})?.catch(()=>{})}catch{stopMotor(pad.index)}
+}
+window.addEventListener('gamepaddisconnected',e=>stopMotor(e.gamepad.index));
+window.addEventListener('beforeunload',focusLost);
+window.addEventListener('pagehide',stopMotors);
+document.addEventListener('freeze',focusLost);
+
+// A TV may crop several percent of all four edges. Preserve the 16:9 picture
+// and the canvas coordinate system, including pointer hit tests.
+let tvPreference=null, tvSafe=false;
+try{let v=localStorage.getItem('dn-tv');if(v==='1'||v==='0')tvPreference=v==='1'}catch{}
+function sizeForTV(){
+ tvSafe=tvPreference??(innerHeight>=700&&Math.abs(innerWidth/innerHeight-16/9)<.035);
+ screen.classList.toggle('tv',tvSafe)
+}
+function toggleTV(){
+ if(handheld)return;
+ tvPreference=!tvSafe;sizeForTV();
+ try{localStorage.setItem('dn-tv',tvSafe?'1':'0')}catch{}
+ notice(tvSafe?'ТВ  •  ПОЛЯ ПО КРАЯМ':'ТВ  •  ВО ВЕСЬ ЭКРАН')
+}
+window.addEventListener('resize',sizeForTV);
+sizeForTV();
+function downloadOffline(){
+ let a=document.createElement('a');
+ a.href=location.origin+location.pathname+(location.pathname.endsWith('/')?'index.html':'');
+ a.download='DNYUKHA.html';document.body.appendChild(a);a.click();a.remove()
 }
 
 /* audio */
@@ -836,7 +1027,7 @@ function civilian(p,x,y,t){
   box(-12,-12,8,13,ink);box(-11,-11,6,10,i===2?'#7b652f':'#2b424d');
   box(-10,-8,3,2,i===2?'#daa444':'#748784')
  }
- if(!handPose||i===2){
+ if(!p.boarding&&(!handPose||i===2)){
   blit(gear[i],i===0?-14:i===1?-12:i===2?-13:-11,[-16,-12,-20,-6][i]+sway);
   if(bronze){box(-10,-4,5,6,ink);box(-9,-3,3,4,pal.l);box(-9,-2,3,2,orange)}
  }
@@ -854,6 +1045,12 @@ function civilian(p,x,y,t){
   blit(handFront,-17,-16);
   limb(5,-6,9,-3,6,shade[1]);limb(9,-3,13,-5,5,bronze?pal.f:shade[0]);
   blit(handFront,11,-7)
+ }else if(p.boarding){
+  let swing=round(Math.cos(p.walk)*4);
+  limb(-5,-8,-7,-4,6,shade[1]);limb(-7,-4,-6+swing,0,5,bronze?pal.f:shade[0]);
+  blit(handFront,-8+swing,-1);
+  limb(5,-8,6,-4,6,shade[1]);limb(6,-4,9-swing,-2,5,bronze?pal.f:shade[0]);
+  blit(handFront,7-swing,-4)
  }else if(p.throwT>0){
   let a=(1-p.throwT/.31)*2.1-1.6,u=round(11*Math.cos(a)),v=-6+round(10*Math.sin(a));
   limb(-4,-6,2,-11,6,shade[1]);limb(2,-11,4+u,v,5,bronze?pal.f:shade[0]);blit(handFront,2+u,v-1);
@@ -3685,10 +3882,11 @@ function remark(p,event,urgent=false){
 }
 function caption(){
  let g=game,l=g.line;if(!l||l.until<g.time)return;
- let h=heroes[l.i],wide=measure(h.name+'  '+l.words)+36,x=round((UW-wide)/2),y=508;
+ let h=heroes[l.i],z=tvSafe&&measure(h.name+'  '+l.words,3)<940?3:2;
+ let wide=measure(h.name+'  '+l.words,z)+36,x=round((UW-wide)/2),y=z===3?504:508;
  alpha(Math.min(1,(l.until-g.time)*6),()=>{
-  box(x,y,wide,28,'#0b1022ed');box(x,y,4,28,h.tone);
-  txt(h.name,x+13,y+7,2,h.tone,'left',1);softText(l.words,x+15+measure(h.name+'  '),y+7,2,white)
+  box(x,y,wide,7*z+12,'#0b1022f8');box(x,y,5,7*z+12,h.tone);
+  txt(h.name,x+13,y+6,z,h.tone,'left',1);softText(l.words,x+15+measure(h.name+'  ',z),y+6,z,white)
  })
 }
 function special(p){
@@ -5253,6 +5451,16 @@ const flightNames=['НА ВСТРЕЧНЫХ','ОБВАЛ','ДЕСАНТ','ШТО
 const flightColors=['#ffa450','#ffce46','#63e6f4','#ff545a'];
 function flightLife(n){return (challenge?3720:3370)*(1+(n-1)*.92)}
 function flightChange(g,b,phase){
+ // Two finite, shared supplies on normal. Keep them on clear ground, away
+ // from both the crumbling decks and the checkpoint spawn. No repeat drops.
+ if(!challenge){
+  for(let [threshold,offset] of [[1,205],[2,305]]){
+   if(b.phase>=threshold||phase<threshold)continue;
+   let x=ARENA+offset;
+   g.items.push({k:5,x,y:G-14,flightAid:true});
+   ring(x,G-14,29,mint,.75);sfx('heal',.48,1.19,x)
+  }
+ }
  b.phase=phase;b.phaseTime=0;b.cycle=0;b.wait=.33;
  explode(b.x+19,b.y-3,36,false);ring(b.x,b.y,70,flightColors[phase],.54);
  if(phase===1){
@@ -5948,8 +6156,9 @@ function hud(stack=false,external=false){if(game.dock)return dockHUD(stack,exter
   }else{
    box(300,y-5,424,35,ink);txt((g.boss.phase+1)+' / 4   '+flightNames[g.boss.phase],512,y,2,flightColors[g.boss.phase],'center',1)
   }
-  box(308,y+19,408,6,'#58283a');box(308,y+19,408*g.boss.hp/g.boss.max,6,flightColors[g.boss.phase]);
-  for(let n of [.24,.5,.75])box(308+408*n,y+18,3,8,white)
+  box(300,y+16,424,21,ink);
+  box(308,y+19,408,13,'#58283a');box(308,y+19,408*g.boss.hp/g.boss.max,13,flightColors[g.boss.phase]);
+  for(let n of [.24,.5,.75])box(308+408*n,y+18,3,15,white)
  }
  let s=g.stamp;
  if(s?.t>0&&!g.boss){
@@ -5970,8 +6179,8 @@ function hud(stack=false,external=false){if(game.dock)return dockHUD(stack,exter
  if(stack||external)return;
  caption();
  if(g.boss){
-  let cue=bossHint(g.boss),w=measure(cue)+38;
-  box(512-w/2,538,w,30,ink);txt(cue,512,545,2,g.boss.action?gold:white,'center',1)
+  let cue=bossHint(g.boss),z=tvSafe?3:2,w=Math.min(990,measure(cue,z)+38);
+  box(512-w/2,538,w,32,ink);fit(cue,512,544,w-20,z,g.boss.action?gold:white,'center',1)
  }else if(g.convoy){
   txt(tramHint(g.convoy),512,539,2,gold,'center',1,2);
   box(319,562,386,4,ink);box(319,562,386*g.convoy.t/16,4,orange)
@@ -6125,6 +6334,7 @@ function mainScreen(){
   zone(x-11,y,254,48,()=>choose('kb'),i,s)
  });
  icons();trophy(855,21,44);
+ if(/^https?:$/.test(location.protocol))touchButton(616,20,192,48,'СКАЧАТЬ ДЛЯ ПК',downloadOffline,false,null,2);
  if(arrivalBank)touchButton(675,438,323,57,(pad?'Y':'K')+'   КОПЛИ / ПОВТОР',()=>change('routes10'),false,null,2);
  let x=hint(21,522,pad?'D-PAD':'↑↓','ВЫБОР',pad);hint(x,522,pad?'A':'ENTER','ОК',pad);
  hint(370,522,pad?'X':'I','ПРАВИЛА И РЕКОРДЫ',pad);
@@ -6259,7 +6469,7 @@ function lobby(){
  fit(h.desc,512,456,920,2,white,'center');
  backHint();
  let mixed=kb&&team.length>1;
- let info=lost?'ПОДКЛЮЧИ ГЕЙМПАД':ready?'ВСЕ В СБОРЕ':team.length===1?'A НА ГЕЙМПАДЕ • ВОЙТИ':(mixed?'A  •  ':'')+'ГОТОВЫ  '+n+' ИЗ '+team.length;
+ let info=lost?'ПОДКЛЮЧИ ГЕЙМПАД':ready?'ВСЕ В СБОРЕ':team.length===1?kb&&devices.some(d=>d.pad)?'MENU  •  P1     A  •  P2':'A НА ГЕЙМПАДЕ • ВОЙТИ':(mixed?'A  •  ':'')+'ГОТОВЫ  '+n+' ИЗ '+team.length;
  fit(info,425,522,380,2,ready?mint:cream,'center',1);
  let padOnly=pad&&!kb&&!pointer.hover;
  let button=ready?continuing?'ПРОДОЛЖИТЬ':'ПОЕХАЛИ':!kb&&!padOnly?team.length===4?'ЖДЁМ ИГРОКОВ':'ВОЙТИ':(kb||seat).ready?'ОТМЕНИТЬ':'ГОТОВ';
@@ -6290,6 +6500,7 @@ function settings(){
   }else zone(112,y-8,798,43,goBack,i,'Назад')
  });
  backHint();txt('← →  ИЗМЕНИТЬ',940,526,2,grey,'right',1);
+ touchButton(467,27,223,52,(lastDevice==='kb'?'F3':'X')+'  ПОЛЯ ТВ  '+(tvSafe?'ВКЛ':'ВЫКЛ'),toggleTV,false,null,2);
  muteButton(707,27,246,52)
 }
 function muteButton(x,y,w,h){
@@ -6299,7 +6510,8 @@ function muteButton(x,y,w,h){
 function controls(){
  head('УПРАВЛЕНИЕ');
  let pad=lastDevice!=='kb';
- touchButton(620,22,355,58,(pad?'Y':'K')+'   НАСТРОИТЬ КЛАВИШИ',()=>change('custom'),false,null,2);
+ touchButton(456,22,250,58,(pad?'↓':'F2')+'   ГЕЙМПАД',openPads,false,null,2);
+ touchButton(724,22,251,58,(pad?'Y':'K')+'   КЛАВИШИ',()=>change('custom'),false,null,2);
  let rows=[
  ['БЕГ / ПРИЦЕЛ ВВЕРХ',['left','right','up'].map(k=>playBindings(k).map(keyLabel).join('/')).join('  '),'СТИК / КРЕСТОВИНА'],
  ['ПРЫЖОК',shortKey('jump'),'A'],
@@ -6321,7 +6533,7 @@ function credits(){
  head('ОБ ИГРЕ');
  blit(logo,44,164,397,168);
  txt('ОПЕРАЦИЯ «ДНЮХА»',489,153,3,white,'left',1);
- txt('ЭПИЗОД 01   /   ТАЛЛИНН   /   ДЕМО 11.1',489,193,2,gold);
+ txt('ЭПИЗОД 01   /   ТАЛЛИНН   /   ДЕМО 11.2',489,193,2,gold);
  txt('В ГРУППОВОМ ЧАТЕ',490,256,2,grey);
  txt('ИЛЬДАР, КОС, ТЁМА И САНЯ',490,282,3,white,'left',1);
  txt('ДО ДНЮХИ ОСТАЛОСЬ',490,340,2,grey);txt('ДОГОВОРИТЬСЯ О ВРЕМЕНИ',490,368,2,cream,'left',1);
@@ -6441,6 +6653,7 @@ function drawScene(){
   case 'bios':bios();break;
   case 'settings':settings();break;
   case 'controls':controls();break;
+  case 'pads':padPage();break;
   case 'custom':mappingPage();break;
   case 'credits':credits();break;
   case 'pause':pauseScreen();break;
@@ -7084,7 +7297,7 @@ function touchLobby(){
   if(ready||team.length===1&&!leader.lost){begin();sfx('go')}
   else if(seat)readyUp(seat)
  },true,null,4);
- if(!tall)fit(continuing?checkpointName(bank):bank?'НОВАЯ ТОЧКА ЗАМЕНИТ ПРЕЖНЮЮ':'A НА ГЕЙМПАДЕ • ВОЙТИ',449,h-63,331,2,grey)
+ if(!tall)fit(seat&&team.length===1&&devices.some(d=>d.pad)?'MENU • P1     A • P2':continuing?checkpointName(bank):bank?'НОВАЯ ТОЧКА ЗАМЕНИТ ПРЕЖНЮЮ':'A НА ГЕЙМПАДЕ • ВОЙТИ',449,h-63,331,2,grey)
 }
 function pickHero(i){
  let s=controllerSeat(),other=team.find(a=>a.hero===i);
@@ -7169,7 +7382,8 @@ function touchGuide(){
  fit('КОПЛИ   •   ГРАНАТА И СМЕНА НАД КНОПКАМИ   •   ВНИЗ У ЯЩИКА',w/2,y-31,w-46,2,gold,'center',1);
  touchButton(24,y,tall?552:464,tall?63:58,'←  СТИК '+(pref.lefty?'СПРАВА':'СЛЕВА')+'  →',swapThumbs,false,null,3);
  touchButton(tall?24:504,tall?y+69:y,tall?552:496,tall?63:58,pref.toggle?'ОГОНЬ  /  НАЖАТИЕ':'ОГОНЬ  /  УДЕРЖАНИЕ',toggleFireMode,false,null,3);
- touchButton(tall?24:w-253,h-73,tall?w-48:229,59,'НАЗАД',goBack,true)
+ touchButton(tall?24:w-516,h-73,tall?266:239,59,'ГЕЙМПАД',openPads,false,null,3);
+ touchButton(tall?310:w-253,h-73,tall?266:229,59,'НАЗАД',goBack,true)
 }
 function mobilePause(){
  let {mw:w,mh:h,tall}=layout;
@@ -7434,6 +7648,7 @@ function drawTouch(){
    case 'confirm':confirmScreen();break;
    case 'settings':mobileOptions();break;
    case 'controls':touchGuide();break;
+   case 'pads':padPage();break;
    case 'credits':tall?tallCredits():credits();break;
    case 'intro':case 'outro':mobileCinema(mode==='outro');break;
    case 'win':tall?tallReceipt():victory();break
@@ -7452,7 +7667,7 @@ function drawTouch(){
 // Reuse each DOM node until its scene or control type changes so focus stays stable.
 const actions=document.getElementById('actions'),spoken=document.getElementById('spoken');
 const sceneNames={main:'Главное меню',book:'Правила и достижения',lobby:'Выбор героя',
- shop:'Сборы в Копли',bridge:'Самовывоз',escape10:'Выезд',routes10:'Повтор Копли',settings:'Настройки',controls:'Управление',custom:'Клавиши',credits:'Об игре',bios:'Досье',intro:'Чат',outro:'У мангала',
+ pads:'Проверка и настройка геймпада',shop:'Сборы в Копли',bridge:'Самовывоз',escape10:'Выезд',routes10:'Повтор Копли',settings:'Настройки',controls:'Управление',custom:'Клавиши',credits:'Об игре',bios:'Досье',intro:'Чат',outro:'У мангала',
  play:'Улица',fall:'Возвращение',crash:'Финал',win:'Чек за днюху',pause:'Пауза',confirm:'Подтверждение'};
 let panelMode=null,domZones=[],lastSpeech='',lastPanel='';
 function nativeKey(e){
@@ -7475,6 +7690,7 @@ function voiceContext(){
  if(mode==='play')return game.stamp?.t>0?game.stamp.title+' '+game.stamp.sub:'';
  if(mode==='main')return 'Днюха. Один–четыре игрока за одним экраном.'+(bank?' Продолжить. '+checkpointName(bank):'');
  if(mode==='lobby')return team.map(s=>'Игрок '+(s.slot+1)+' '+heroes[s.hero].name+(s.lost?' Нет связи':s.ready?' Готов':'')).join('. ');
+ if(mode==='pads')return learning?'Нажмите новую кнопку. Escape для отмены.':'Выберите действие. Для проверки встроенного геймпада включите Gamepad Mode.';
  if(mode==='custom')return 'Клавиши управления в игре. Выберите действие для переназначения. Escape для отмены.';
  if(mode==='bios')return heroes[sel].name+'. '+heroes[sel].bio+' '+heroes[sel].desc;
  if(mode==='win')return (game.result||'')+'. '+(game.dock?result10(game)+'. ':'')+scoreLines().map(([k,v])=>k+' '+v).join('. ');
@@ -8211,7 +8427,7 @@ function newPost(g,x,y,mapId){
 function hitPost(e,d,p){
  if(!alive(e)||!p)return;
  let tow=e.kind==='tow',g=game;
- if(tow&&p.type===1&&d<25)d*=.88;
+ // The shotgun already loses power with distance in shotPower().
  e.hp=Math.max(0,e.hp-d);e.hit=.078;bits(e.x+(tow?clamp(p.x-e.x,-57,57):0),e.y,gold,4);
  if(e.hp){sfx('metal',.24,1.17,e.x);return}
  score(p,tow?5000:600);kickCam(5,.04);explode(e.x,e.y,54,false);sfx('blast',.94,.76,e.x);
@@ -8289,7 +8505,7 @@ function guard11(g,e,dt){
 function startTow11(g){
  let gate={x:1596,y:G-166,w:10,h:166,one:false,hp:Infinity,max:Infinity,structural:true,kind:'gate'};
  g.blocks.push(gate);
- let max=round((challenge?3060:2600)*(1+(g.dock.count-1)*.84));
+ let max=round((challenge?3170:2800)*(1+(g.dock.count-1)*.88));
  let e={kind:'tow',emplacement:true,x:2157,y:G-37,dir:-1,base:G,max,hp:max,hit:0,jam:0,kick:0,angle:0,
   state:'arrive',timer:1.04,track:0,gun:-1,beat:0,cycle:0,engine:0,roll:0,smoke:0};
  g.posts.push(e);g.terminal={part:1,truck:e,gate,lanes:[],win:false,changedAt:g.time,life:0};
@@ -8309,6 +8525,17 @@ function lanes11(g,lifetime,span=31,deck=null){
  };
  if(deck){add(deck.x+deck.w/2,deck.y,deck.w/2+6,deck);return}
  for(let p of g.party)if(p.hp)add(round(p.x),round(center(p)),span)
+}
+// The crane locks onto a column, not a player. A sidestep or a timed roll
+// beats it. Two targets at most, with at least one clear route between them.
+function hooks11(g,e,living){
+ let q=g.terminal,qty=0,wait=challenge?.78:q.part===3?.89:1.04;
+ for(let i=0;i<living.length&&qty<2;i++){
+  let p=living[(e.cycle+i)%living.length],x=clamp(round(p.x+p.vx*.12),1644,2156);
+  if(q.lanes.some(l=>l.hook&&abs(x-l.x)<132))continue;
+  q.lanes.push({hook:true,x,y:round(center(p)),r:36,t:wait,wait});qty++
+ }
+ tell11(g,e,'hook',wait+.46);sfx('steel',.58,.92,e.x)
 }
 function shatter11(g,b){
  if(!alive(b))return;
@@ -8349,7 +8576,9 @@ function ram11(g,e,dx,crushing){
  if(crushing&&round(g.time*60)%3===0){bits(e.x-e.dir*72,G-6,'#c89b73',4,'dust');bits(e.x+e.dir*84,G,orange,2)}
 }
 function towStep11(g,e,dt){
- let q=g.terminal;q.life+=dt;decay(e,['hit','jam','kick'],dt);
+ let q=g.terminal;q.life+=dt;
+ e.meterHp=Math.max(e.hp,(e.meterHp??e.max)-dt*e.max*.18);
+ decay(e,['hit','jam','kick'],dt);
  let part=e.hp<e.max*.325?3:e.hp<e.max*.683?2:1,hard=challenge;
  if((e.engine-=dt)<=0){sfx('motor10',e.state==='rush'?.59:.31,.86+part*.12,e.x);e.engine=1.09}
  if((e.smoke-=dt)<=0){
@@ -8361,8 +8590,11 @@ function towStep11(g,e,dt){
   if(l.t<=0&&!l.done){
    l.done=true;
    if(l.deck)shatter11(g,l.deck);
-   explode(l.x,l.y,l.deck?68:41,false);sfx('slam11',.76,1.18,l.x);kickCam(4,.03);
-   for(let p of g.party)if(abs(p.x-l.x)<l.r&&abs(center(p)-l.y)<(l.deck?51:38))hurt(p,l.x)
+   if(l.hook){
+    bits(l.x,G-4,orange,19,'spark',1.68);sfx('steel',.77,.68,l.x)
+   }
+   explode(l.x,l.hook?G-12:l.y,l.deck?68:41,false);sfx('slam11',.76,1.18,l.x);kickCam(4,.03);
+   for(let p of g.party)if(abs(p.x-l.x)<l.r&&(l.hook||abs(center(p)-l.y)<(l.deck?51:38)))hurt(p,l.x)
   }
  }
  q.lanes=q.lanes.filter(l=>l.t>-.18);
@@ -8384,7 +8616,9 @@ function towStep11(g,e,dt){
  }
  if(e.state==='vent'&&e.timer<=0){
   let deck=g.blocks.find(b=>b.kind==='breakaway'&&alive(b));
-  if(part===2&&deck&&e.cycle%2===0){
+  if(part>=2&&e.cycle%3===1){
+   hooks11(g,e,living)
+  }else if(part===2&&deck&&e.cycle%2===0){
    tell11(g,e,'demolish',1.12);lanes11(g,.98,0,deck);lanes11(g,.98,32)
   }else if(e.cycle%2===0||part===3&&e.cycle%3===0){
    e.dir=e.x>1900?-1:1;
@@ -8392,7 +8626,9 @@ function towStep11(g,e,dt){
   }else tell11(g,e,'sight',hard?.51:.72);
   e.cycle++;return
  }
- if(e.state==='demolish'){
+ if(e.state==='hook'){
+  if(e.timer<=0)tell11(g,e,'sight',part===3?.53:.63)
+ }else if(e.state==='demolish'){
   if(e.timer<=0){tell11(g,e,'sight',.57);sfx('cargo',.56,.86)}
  }else if(e.state==='rev'){
   if(e.timer<=0){
@@ -8412,11 +8648,11 @@ function towStep11(g,e,dt){
   e.beat-=dt;
   if(e.beat<=0){
    let a=(e.gun<0?Math.PI-e.angle:e.angle)+(e.n-2)*(part===3?.089:.043);
-   for(let j of (part===1?[0]:[-.138,0,.138]))hostile(e.x,G-73,a+j,hard?330:266,2);
+   for(let j of (part===1?[0]:[-.138,0,.138]))hostile(e.x,G-73,a+j,hard?330:part===1?266:289,2);
    sfx('heavy',.64,.8,e.x);e.kick=.15;e.beat=part===3?.17:.218;
    if(e.n++===1&&part>=2)lanes11(g,hard?.77:.93,32)
   }
-  if(e.timer<=0)tell11(g,e,'vent',part===3?.22:hard?.37:.56)
+  if(e.timer<=0)tell11(g,e,'vent',part===3?.21:hard?.34:.41)
  }
  if(e.state!=='rush')ram11(g,e,0,false)
 }
@@ -8965,7 +9201,7 @@ function yardGoal(g){
  let v=g.terminal;
  if(v){
   if(v.wreck)return v.disabled?'ПУТЬ СВОБОДЕН  •  ЗАБИРАЕМ SPORTAGE':'ЭВАКУАТОР ПОВЕРЖЕН';
-  return {arrive:'ОСВОБОДИТЬ ВЫЕЗД',rev:'РАЗГОН  •  УХОДИ НАВЕРХ',demolish:'СНОС ПРОЛЁТА  •  УЙДИ С МЕТКИ',sight:'ПРИЦЕЛ  •  СМЕНИ ЭТАЖ',rush:'ПРЫЖОК ИЛИ ПЕРЕКАТ',vent:'ДАВАЙ, ПОКА ОСТЫВАЕТ!',burst:'УКЛОНИСЬ ОТ ОЧЕРЕДИ'}[v.truck.state]
+  return {hook:'КРЮК  •  УЙДИ В СТОРОНУ',arrive:'ОСВОБОДИТЬ ВЫЕЗД',rev:'РАЗГОН  •  УХОДИ НАВЕРХ',demolish:'СНОС ПРОЛЁТА  •  УЙДИ С МЕТКИ',sight:'ПРИЦЕЛ  •  СМЕНИ ЭТАЖ',rush:'ПРЫЖОК ИЛИ ПЕРЕКАТ',vent:'ДАВАЙ, ПОКА ОСТЫВАЕТ!',burst:'УКЛОНИСЬ ОТ ОЧЕРЕДИ'}[v.truck.state]
  }
  let p=g.party.find(alive)||g.party[0];
  if(g.party.some(a=>a.hp&&a.x>1662)&&g.party.some(a=>a.hp&&a.x<=1614))return 'СОБИРАЕМСЯ У «КИА»  →';
@@ -9037,6 +9273,25 @@ function looseArt11(g){
 function laneArt11(g){
  for(let l of g.terminal?.lanes||[]){
   let {x,y,r}=l,d=clamp(l.t/l.wait,0,1),v=l.deck?51:38;
+  if(l.hook){
+   // Full-height striped lane is the actual hitbox. The two teeth
+   // converge as the cable pays out, then retract after the impact.
+   let fall=clamp(1-l.t/.22,0,1),v=round(65+(G-90)*fall*fall);
+   if(d){
+    box(x-r,-8,2*r,G+8,'#ff43272e');
+    for(let i of [-1,1]){
+     box(x+r*i,-8,2,G+8,red);
+     for(let k=0;k<12;k++)box(x+(r-2)*i,k*23+round(22*d),2,9,gold);
+     box(x+i*d*r-1,G-6,3,6,white)
+    }
+    box(x-r,G-3,2*r,3,red)
+   }
+   box(x-3,-20,7,v+22,ink);box(x-1,-20,2,v+22,rail10);
+   box(x-14,v-1,29,13,ink);bands10(x-12,v+1,25,9);
+   line(x,v+11,x-4,v+19,cream,3);line(x-4,v+19,x+1,v+23,cream,3);
+   line(x+1,v+23,x+6,v+17,cream,3);
+   continue
+  }
   if(d){
    box(x-r,y-v,r*2,v*2,'#ff432735');frame(x-r,y-v,r*2,v*2,red,2);
    for(let j of [-1,1]){box(x+j*r*d,y-v,2,v*2,gold);line(x+j*8,y-v-11,x,y-v-4,gold,3)}
@@ -9100,11 +9355,23 @@ function drawDock10(){
  c.drawImage(world,0,0,w,h,round(amp*Math.sin(t*89)),round(amp*Math.cos(t*75)),UW,UH);
  if(q?.disabled&&q.wreck)fit('ЭТАП 02 ПРОЙДЕН',512,147,846,6,gold,'center',2,5)
 }
-function towMeter(q,x,y,w){
- let name=['','ТЯЖЁЛЫЙ ХОД','ДЕМОНТАЖ','ОТКАЗ СИСТЕМ'][q.part];
- fit('ЭВАКУАТОР  /  0'+q.part+'   '+name,x+w/2,y,w-12,2,cream,'center',1);
- box(x,y+21,w,8,'#492537');box(x,y+21,w*clamp(q.truck.hp/q.truck.max,0,1),8,q.truck.hit?gold:red);
- for(let a of [.325,.683])box(x+w*a,y+20,3,10,ink)
+// Anchor the gauge in the sky, independent of world zoom and caption layout.
+// The actual health edge is white. Gold shows just the most recent damage.
+function towMeter(q,stack){
+ let e=q.truck,k=clamp(e.hp/e.max,0,1),n=stack?0:team.length;
+ let w=n===2?396:480,x=n===2?529:272,y=n>2?99:18;
+ let name=['','РАЗГОН','ДЕМОНТАЖ','ПЕРЕГРЕВ'][q.part];
+ let ratio=clamp((e.meterHp??e.hp)/e.max,k,1),v=round(k*(w-22));
+ skew(x-4,y+3,w+9,55,ink);skew(x,y,w,54,'#13162b');
+ box(x+6,y+5,5,21,red);
+ fit('ЭВАКУАТОР',x+19,y+6,161,3,cream,'left',1);
+ fit('0'+q.part+'   '+name,x+190,y+10,w-282,2,gold,'left',1);
+ fit(Math.ceil(k*100)+'%',x+w-13,y+6,76,3,white,'right',1);
+ box(x+9,y+31,w-18,19,'#05081a');box(x+11,y+33,w-22,15,'#51263b');
+ box(x+11,y+33,(w-22)*ratio,15,gold);
+ box(x+11,y+33,v,15,'#ef3549');box(x+11,y+33,v,4,'#ff9681');
+ if(v)box(x+11+Math.max(0,v-3),y+33,3,15,cream);
+ for(let a of [.325,.683])box(x+11+(w-22)*a,y+31,4,19,ink)
 }
 function dockHUD(stack,external){
  let g=game;if(!stack){c.save();c.translate(0,-8);plates();c.restore()}
@@ -9113,26 +9380,19 @@ function dockHUD(stack,external){
   fit(yardName(g),838,46,172,2,cream)
  }
  let boss=g.terminal&&!g.terminal.wreck;
- if(stack||external){
-  if(boss){box(232,526,560,39,'#0d1026eb');towMeter(g.terminal,238,531,548)}
-  return
- }
- box(0,516,UW,60,'#0a1022f5');
+ if(boss)towMeter(g.terminal,stack);
+ if(stack||external)return;
+ box(0,512,UW,64,'#0a1022f8');
  let q=yardPrompt(g),l=g.line,phrase=l&&l.until>=g.time?heroes[l.i].name+'  '+l.words:'';
- if(boss){
-  // Leave the road and telegraphs visible, including in the near lane.
-  towMeter(g.terminal,22,531,405);
-  fit(q||phrase,726,523,548,2,q?aqua:heroes[l?.i]?.tone||white,'center',1);
-  fit(rescueCue()||yardGoal(g),726,phrase||q?548:538,548,2,gold,'center',1);
- }else{
-  fit(q||phrase||yardName(g),512,523,985,2,q?aqua:phrase?heroes[l.i].tone:grey,'center',1);
-  fit(rescueCue()||yardGoal(g),512,548,990,2,gold,'center',1)
- }
+ let hint=rescueCue()||yardGoal(g),line=q||phrase||(boss?'':yardName(g));
+ let large=tvSafe||boss;
+ if(line)fit(line,512,519,964,large&&line.length<52?3:2,q?aqua:phrase?heroes[l.i].tone:grey,'center',1);
+ fit(hint,512,line?547:534,968,large?3:2,gold,'center',1)
 }
 
 /* kianight */
 // Kos's black first-facelift-era Sportage, 2006. Anchor is the rear wheel line.
-function kia10(x,y,z=1,lit=true,roll=0){
+function kia10(x,y,z=1,lit=true,roll=0,aboard=0){
  c.save();c.translate(round(x),round(y));c.scale(z,z);c.translate(0,-50);
  let black='#0c101a',paint='#181f2a',sill='#47505d',light='#9fadb3';
  box(3,47,104,3,'#060b18b5');
@@ -9147,6 +9407,16 @@ function kia10(x,y,z=1,lit=true,roll=0){
  poly([28,21,29,9,44,9,44,21],'#415569');
  poly([48,21,48,9,64,9,77,21],'#6c7f87');
  poly([54,20,61,9,65,10,75,20],'#c59f8b');
+ // Two rows seen through the tinted near-side glass. Kos drives.
+ if(aboard){
+  for(let [i,u,far] of [[3,58,1],[2,35,1],[1,49,0],[0,28,0]]){
+   if(!(aboard&(1<<i)))continue;
+   c.save();c.beginPath();c.rect(i%2?48:28,9,i%2?19:16,12);c.clip();
+   blit(boysCoats[i],u,18,11,10);blit(boysHeads[i],u,far?10:9,far?9:11,far?9:11);
+   box(u,9,12,12,far?'#1a2436ac':'#29384e29');c.restore()
+  }
+  box(64,18,2,4,ink);box(62,17,5,2,ink)
+ }
  for(let a of [11,33,51]){line(a,19,a+6,10,'#b1d0d52e',2);box(a,20,11,1,'#78929e')}
  box(61,16,5,5,'#2c3643');box(71,18,8,4,black);box(72,18,6,1,'#809097');
  box(7,22,73,1,'#59606b');line(82,22,103,25,'#78818b');
@@ -9234,11 +9504,23 @@ function cinema10(w,h){
   box(421,62,91,181*v,iron10);for(let i=64;i<59+181*v;i+=7)box(421,i,91,3,tin10);
   bands10(421,61+181*v,91,5);
   box(0,242,512,46,'#202838');box(0,245,512,2,tin10);for(let x=0;x<512;x+=51)box(x,264,31,2,grey);
-  for(let j=0;j<11;j++){let a=(t*18+j*4)%41;disc(170+move*move*435-a,232-a*.33,3+a*.061,'#cac5b826')}
-  kia10(170+move*move*458,244+Math.sin(move*50),1.98,true,move*35);
-  for(let j=0;j<4;j++){
-   let u=clamp((t-j*.17)/1.69,0,1);
-   if(u<1)civilian({type:3-j,vx:140,vy:0,ground:true,face:1,walk:t*22,triumph:true},153-j*42+u*(118+j*42),245,t)
+  // The roof is close to standing height. Approach staggered doors at
+  // walking speed, step up and duck into the cabin before the car rolls.
+  let rear=212+move*move*376,scale=1.44;
+  let queue=[[3,1.04,58,188],[2,1.46,36,131],[1,2.00,57,74],[0,2.34,36,17]];
+  let aboard=0;
+  for(let [i,at] of queue)if(t>=at)aboard|=1<<i;
+  if(move)for(let j=0;j<11;j++){
+   let a=(t*22+j*4)%41;disc(rear-a,234-a*.33,3+a*.061,'#cac5b826')
+  }
+  kia10(rear,244+Math.sin(move*50),scale,true,move*35,aboard);
+  for(let [i,at,door,start] of queue){
+   if(t>=at)continue;
+   let u=clamp(t/(at-.12),0,1),x=round(start+(rear+door*scale-start)*u);
+   let duck=clamp(1-(at-t)/.18,0,1);
+   c.save();c.translate(x,round(245-8*duck));c.scale(1.7,1.7);
+   civilian({type:i,vx:99,vy:0,ground:true,face:1,walk:x*.097,boarding:true,squat:.21*duck},0,0,t);
+   c.restore()
   }
   if(t>5)alpha((t-5)/.98,()=>box(0,0,W,H,ink))
  }else{
@@ -9442,7 +9724,7 @@ function resume(){
 function goBack(){
  if(mode==='routes10')home();
  else if(mode==='book')change(bookFrom,bookFrom==='main'?bookFocus:0);
- else if(mode==='custom')change('controls');
+ else if(mode==='custom'||mode==='pads')change('controls');
  else if(mode==='settings'||mode==='controls')change(back,mode==='settings'?2:1);
  else if(mode==='bios')change('lobby');
  else if(mode==='confirm')change('pause',pendingChoice);
@@ -9456,6 +9738,7 @@ function adjust(dir){
  if(sel===6){full();return}
  let k=names[sel];if(k==='vibe'||k==='reduce')cfg[k]=1-cfg[k];
  else cfg[k]=clamp(cfg[k]+dir*5,0,100);
+ if(!cfg.vibe)stopMotors();
  if(sel<3)muted=false;
  save();sfx('move',.5,.9+cfg[k]*.003)
 }
@@ -9492,6 +9775,7 @@ function advance(){
  else if(mode==='fall'){restore();change('play')}
 }
 function menuInputs(){
+ if(mode==='pads'){padInputs();return}
  if(mode==='shop'){shopInputs();return}
  if(mode==='custom'){
   for(let d of devices)if(Object.values(d.repeat).some(Boolean)){customInputs(d);return}
@@ -9514,6 +9798,9 @@ function menuInputs(){
    }
    if(d.tap.profile){openBio(s||team[0]);return}
    if(!s){
+    if(d.pad&&d.tap.pause&&team.length===1&&team[0].id==='kb'){
+     team[0].id=d.id;notice('P1  •  ГЕЙМПАД ПОДКЛЮЧЁН');sfx('go');return
+    }
     if(d.tap.ok){if(!rejoin(d))join(d.id)}
     else if(d.tap.back&&d.id==='kb'){home();return}
     continue
@@ -9537,6 +9824,8 @@ function menuInputs(){
   if(mode==='win'&&b.profile){shareReceipt();return}
   if(mode==='main'&&arrivalBank&&b.skill){change('routes10');return}
   if(mode==='main'&&b.profile){openBook();return}
+  if(mode==='controls'&&(b.down||b.up)){openPads();return}
+  if(mode==='settings'&&b.profile&&!handheld){toggleTV();return}
   if(mode==='controls'&&b.profile&&!handheld){swapKitButtons();return}
   if(mode==='controls'&&b.skill){if(handheld)swapThumbs();else change('custom');return}
   if(mode==='controls'&&b.profile&&handheld){toggleFireMode();return}
@@ -9549,7 +9838,7 @@ function menuInputs(){
    continue
   }
   if(mode==='pause'&&b.ok&&sel===0&&rejoin(d))return;
-  if((mode==='pause'||mode==='confirm')&&d.id!=='kb'&&!team.some(s=>s.id===d.id))continue;
+  if((mode==='pause'||mode==='confirm')&&d.id!=='kb'&&!(team.length===1&&team[0].id==='kb'&&game.soloPad===d.id)&&!team.some(s=>s.id===d.id))continue;
   if(b.back||mode==='pause'&&b.pause&&!b.ok){goBack();return}
   if(mode==='credits'||mode==='controls'){if(b.ok){goBack();return}continue}
   let l={routes10:arrivalBank?3:2,main:bank?5:4,pause:6,settings:8,win:2,confirm:2}[mode];
